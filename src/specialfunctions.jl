@@ -52,7 +52,8 @@ function _init_symj()
     reg(:sinhint; diff = (args, i) -> sinh(args[1]) / args[1])
     reg(:coshint; diff = (args, i) -> cosh(args[1]) / args[1])
     # the integrator SymJ uses inside (dsolve)
-    SymJ._INTEGRATOR[] = (f, x) -> SymJ.with(() -> integrate(f, x), SymJ._LOG_ABS => false)
+    # (RischIntegrate first, as for definite integrals: dsolve solves for y in its answers)
+    SymJ._INTEGRATOR[] = (f, x) -> with(() -> _integrate(f, x), SymJ._LOG_ABS => false, _OPTS => _risch_first_options(_OPTS[]))
 end
 
 @setup_workload begin

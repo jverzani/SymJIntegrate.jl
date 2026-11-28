@@ -37,6 +37,8 @@
         # options reach nested integrals (iterated, by pieces)
         @test integrate(x * sin(x), (x, 0, SymJ.PI); method = :risch) == SymJ.PI
         @test integrate(x * sin(x), (x, 0, SymJ.PI); method = :osr) == SymJ.PI
+        # definite integrals with :auto: RischIntegrate first, whatever the integrand
+        @test integrate(x * sin(x), (x, 0, SymJ.PI)) == SymJ.PI && B() === :risch
     end
 
     @testset "fallback" begin

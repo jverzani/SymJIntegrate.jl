@@ -399,8 +399,13 @@ end
 # (an inner integral by cases, as the integrand of an outer one: the cases the outer
 # interval allows). drop_removable_singularities = true merges a case p = q into the
 # general formula when its value is the formula's limit there (SymJ._drop_removable).
-function _integrate(ex::Union{Sym,SymJ.Cases}, xab::Tuple, more::Tuple...; assume = nothing,
-                                  principal_value::Bool = false, drop_removable_singularities::Bool = false, kw...)
+# (with method = :auto, RischIntegrate first: the limits at the ends and the checks for
+# jumps on the interval want its real, continuous antiderivatives, where SymJOSR's generic
+# ones, over ℂ, with special functions the limits do not take, failed 20 of SymJ's tests)
+_integrate(ex::Union{Sym,SymJ.Cases}, xab::Tuple, more::Tuple...; kw...) =
+    with(() -> _integrate_definite(ex, xab, more...; kw...), _OPTS => _risch_first_options(_OPTS[]))
+function _integrate_definite(ex::Union{Sym,SymJ.Cases}, xab::Tuple, more::Tuple...; assume = nothing,
+                             principal_value::Bool = false, drop_removable_singularities::Bool = false, kw...)
     antider = (f, x, A) -> _indefinite(f, x; assume = A, kw...)
     # each integral with the outer variables in their intervals (numeric ends): the inner
     # one's cases for z < -y - 2 drop out for y, z in (0, 1) (SymPy #14096)

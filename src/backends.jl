@@ -33,6 +33,8 @@ Base.@kwdef struct Options
     method::Symbol = :auto
     timeout::Float64 = 10.0
     check::Bool = true
+    # try SymJOSR after RischIntegrate proved there is no elementary antiderivative?
+    after_not_elementary::Bool = true
 end
 
 const METHODS = (:auto, :risch, :osr, :risch_osr, :osr_risch, :shortest)
@@ -44,7 +46,7 @@ function _options(; method = nothing, timeout = nothing, check = nothing)
     o = _OPTS[]
     m = something(method, o.method)
     m in METHODS || throw(ArgumentError("integrate: method = :$m is not one of $(join(METHODS, ", "))"))
-    Options(m, Float64(something(timeout, o.timeout)), something(check, o.check))
+    Options(m, Float64(something(timeout, o.timeout)), something(check, o.check), o.after_not_elementary)
 end
 
 # ---- the backends ------------------------------------------------------------------
@@ -167,6 +169,8 @@ function _core(f::Sym, x::Sym; kw...)
                 err = e
                 nothing
             end
+        elseif err isa RischIntegrate.NotElementary && !o.after_not_elementary
+            nothing
         else
             F = _osr(f, x, o.timeout)
             if F !== nothing && o.check && !_verified(F, f, x)
@@ -194,3 +198,9 @@ function _core(f::Sym, x::Sym; kw...)
 end
 
 _isintexp(e::Sym) = e.kind == SymJ.NUMBER && SymJ.isexact(e.num) && SymJ._isint(e.num)
+
+# the options for definite integrals and dsolve: with method = :auto, RischIntegrate first
+# for every integrand, SymJOSR as the fallback except after NotElementary (the definite
+# integral then has its own ways: an unevaluated integral, differentiation under the
+# integral sign; SymJOSR's special-function answers, gamma(1/3, -x^3), defeat its limits)
+_risch_first_options(o::Options) = o.method === :auto ? Options(:risch_osr, o.timeout, o.check, false) : o

@@ -34,6 +34,11 @@ integrand it calls `_core` (`src/backends.jl`), which tries the backends in turn
 
 * `method = :auto` (default): RischIntegrate first when the integrand is rational in `x`,
   SymJOSR first otherwise; the other as the fallback.
+* Definite integrals and `dsolve` (through `SymJ._INTEGRATOR`) with `:auto`: RischIntegrate
+  first for every integrand, and SymJOSR only when RischIntegrate fails without proving
+  `NotElementary`. Their limits at the ends and checks for jumps want real, continuous
+  antiderivatives; SymJOSR's generic ones (complex `atanh`, `EllipticF`,
+  `gamma(1/3, -x^3)`) broke 20 of SymJ's tests there.
 * `:risch`, `:osr`: one backend. `:risch_osr`, `:osr_risch`: a fixed order.
   `:shortest`: both, the smaller answer.
 * SymJOSR's answers are checked numerically (`check = true`); one that fails is used only
@@ -69,8 +74,14 @@ timeouts when it is the fallback: a time limit in RischIntegrate would halve it.
 * **Tests.** `test/symj_suite.jl` is SymJ's test file for the extension, run with
   `method = :risch` (the old behavior) and `method = :auto`; `test/backends.jl` tests the
   combination. `SYMJINTEGRATE_SUITE=risch|auto|both|none` picks the suite runs.
+  With `:risch` all 505 pass; with `:auto` 503, 2 marked broken: SymJOSR's `∫ log|x² - y²| dx` is an
+  `atanh` form, real only for |x| < y (NaN at x = 4, y = 3), which the numeric check, at
+  points in one region, passes.
 * **Over ℝ or over ℂ.** SymJOSR's answers have no cases on parameter signs; with SymJOSR
   first, `∫ 1/(a + b cos x)^2 dx` is a generic formula where RischIntegrate gave cases.
+  Its answers can also be real on only part of the line (the `atanh` above): a check at
+  points of both signs and outside the unit interval, or RischIntegrate first when the
+  integrand has `abs` or parameters, are possible remedies.
 * **SymJOSR's rules** are downloaded on first use (about 6 s to load).
 * **Wanted upstream:** a time limit in RischIntegrate; a `timeout` keyword in
   `SymJOSR.integrate` (this package sets its internal deadline).
