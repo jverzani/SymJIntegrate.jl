@@ -1,10 +1,23 @@
 name = "SymJIntegrate"
 uuid = "b698b0aa-5bc2-47ad-9e7d-6693c2c22ae1"
+version = "0.1.0-DEV"
 authors = ["jverzani <jverzani@gmail.com> and contributors"]
-version = "1.0.0-DEV"
+
+[deps]
+PrecompileTools = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
+RischIntegrate = "c180fd1b-065d-41df-ac4d-d8d9562c1957"
+SymJ = "73a6d648-42a5-483e-b8b5-fc71c1696ef5"
+SymJOSR = "e79e1aeb-f1e6-4c79-b7b9-f0872eb2a392"
+
+[sources]
+SymJ = {rev = "main", url = "https://github.com/jverzani/SymJ.jl"}
+SymJOSR = {rev = "main", url = "https://github.com/jverzani/SymJOSR.jl"}
 
 [compat]
-julia = "1.10.10"
+PrecompileTools = "1"
+RischIntegrate = "1.5"
+Test = "1"
+julia = "1.12"
 
 [extras]
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"

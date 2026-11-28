@@ -1,0 +1,196 @@
+# The two integrators and how they are combined.
+#
+# Everything SymJ does before and after integrating (assumptions, piecewise functions,
+# unknown functions, the signs of parameters, definite integrals) is in glue.jl and calls
+# `_core(f, x; kw...)` for an antiderivative of a plain integrand. `_core` picks the order
+# in which the backends are tried, by `method` and a classification of `f`.
+#
+#   RischIntegrate: a decision procedure for elementary integrals, with extensions for
+#     special functions. It takes the assumptions (a sign oracle), so SymJ gets answers by
+#     cases on the signs of parameters (∫ 1/(x² + a) dx: atan for a > 0, log for a < 0).
+#     It proves non-elementarity (`NotElementary`), which the definite-integral code uses.
+#     It has no time limit.
+#   SymJOSR: RUBI's rules. Broader coverage on RUBI's test suite and usually smaller
+#     answers (trig, hyperbolic, inverse functions), but the answers are generic, over ℂ,
+#     with no cases, and are not verified by construction. It has a time limit.
+
+"""
+    SymJIntegrate.Options(; method = :auto, timeout = 10.0, check = true)
+
+How [`integrate`](@ref) uses its backends; each is also a keyword of `integrate`.
+
+* `method`:
+  * `:auto` (the default): RischIntegrate first for the integrands it handles well and
+    fast (see [`risch_first`](@ref)), SymJOSR first otherwise, the other as a fallback.
+  * `:risch`, `:osr`: that backend only.
+  * `:risch_osr`, `:osr_risch`: both, in that order.
+  * `:shortest`: both; the answer with the smaller leaf count.
+* `timeout`: seconds for SymJOSR (RischIntegrate has no limit).
+* `check`: check SymJOSR's answers by differentiating at random points; one that fails is
+  kept only if no other backend gives an answer.
+"""
+Base.@kwdef struct Options
+    method::Symbol = :auto
+    timeout::Float64 = 10.0
+    check::Bool = true
+end
+
+const METHODS = (:auto, :risch, :osr, :risch_osr, :osr_risch, :shortest)
+const _OPTS = ScopedValue(Options())
+
+# the options of an outer call, with those given here changed (nested integrate calls in
+# glue.jl, which pass no options, keep the outer call's)
+function _options(; method = nothing, timeout = nothing, check = nothing)
+    o = _OPTS[]
+    m = something(method, o.method)
+    m in METHODS || throw(ArgumentError("integrate: method = :$m is not one of $(join(METHODS, ", "))"))
+    Options(m, Float64(something(timeout, o.timeout)), something(check, o.check))
+end
+
+# ---- the backends ------------------------------------------------------------------
+
+# RischIntegrate: its answer (a Sym or an IntegralWithRootSums), or its exception
+_risch(f::Sym, x::Sym; kw...) = RischIntegrate.risch_integrate(f, x; kw...)
+
+# SymJOSR: an answer (a Sym) or nothing (no rule applied, a cycle, or out of time)
+function _osr(f::Sym, x::Sym, timeout::Float64)
+    R = SymJOSR.load_rules()
+    old = SymJOSR._DEADLINE[]
+    SymJOSR._DEADLINE[] = min(old, time() + timeout)
+    try
+        SymJOSR.integrate(f, x; rules = R)
+    catch err
+        err isa InterruptException && rethrow()
+        err isa SymJOSR.TimedOut && return nothing
+        # (a rule's right side that errors is a rule gap, not an answer)
+        nothing
+    finally
+        SymJOSR._DEADLINE[] = old
+    end
+end
+
+# does F' = f, by SymJOSR's check (random points, exact where it can)?
+function _verified(F::Sym, f::Sym, x::Sym)
+    X = SymJOSR.X
+    try
+        SymJOSR._verify(subs(F, x => X), subs(f, x => X))
+    catch err
+        err isa InterruptException && rethrow()
+        false
+    end
+end
+
+leafcount(F::Sym) = SymJOSR.leafcount(F)
+leafcount(F) = typemax(Int)            # an IntegralWithRootSums, a Cases: not comparable
+
+# ---- classification ----------------------------------------------------------------
+
+const _TRIG_HYP = (:sin, :cos, :tan, :cot, :sec, :csc, :sinh, :cosh, :tanh, :coth, :sech, :csch,
+                   :asin, :acos, :atan, :acot, :asec, :acsc, :asinh, :acosh, :atanh, :acoth, :asech, :acsch)
+
+# the names of the functions applied in e to expressions in x
+function _fns_of!(out::Set{Symbol}, e::Sym, x::Sym)
+    e.kind == SymJ.FN && SymJ.has(e, x) && push!(out, e.name)
+    foreach(a -> _fns_of!(out, a, x), e.args)
+    foreach(a -> _fns_of!(out, a, x), e.exps)
+    out
+end
+
+# is f a rational function of x (its parameters anything free of x)?
+function _isrational(f::Sym, x::Sym)
+    SymJ.has(f, x) || return true
+    f.kind == SymJ.SYMBOL && return true
+    f.kind == SymJ.FN && return false
+    if f.kind == SymJ.POW
+        b, e = f.args
+        return !SymJ.has(e, x) && _isintexp(e) && _isrational(b, x)
+    end
+    if f.kind == SymJ.MUL
+        return all(((b, e),) -> (!SymJ.has(b, x) && !SymJ.has(e, x)) || (!SymJ.has(e, x) && _isintexp(e) && _isrational(b, x)), zip(f.args, f.exps))
+    end
+    f.kind == SymJ.ADD && return all(a -> _isrational(a, x), f.args)
+    false
+end
+
+"""
+    risch_first(f, x) -> Bool
+
+Whether `method = :auto` tries RischIntegrate before SymJOSR for the integrand `f`: when
+`f` is a rational function of `x` (its parameters anything free of `x`). There
+RischIntegrate's algorithm is complete, slightly faster than SymJOSR, its answers are as
+short, and it gives answers by cases on the signs of parameters (atan or log), as SymJ's
+integration over ℝ wants. Otherwise SymJOSR goes first: it covers more, is faster, and
+fails fast, where RischIntegrate's failures are slow (its timeouts).
+
+(From the 1,693 problems of SymJOSR's `notes/risch-comparison`, replayed by
+`bench/policy.jl`: SymJOSR first solves the same 1,350 problems as RischIntegrate first in
+half the time; small non-rational integrands were no faster in RischIntegrate.)
+"""
+risch_first(f::Sym, x::Sym) = _isrational(f, x)
+
+function _order(o::Options, f::Sym, x::Sym)
+    m = o.method
+    m === :risch && return (:risch,)
+    m === :osr && return (:osr,)
+    m === :risch_osr && return (:risch, :osr)
+    m === :osr_risch && return (:osr, :risch)
+    m === :shortest && return (:risch, :osr)
+    risch_first(f, x) ? (:risch, :osr) : (:osr, :risch)
+end
+
+# ---- the combination ---------------------------------------------------------------
+
+# the backend that gave the last answer of _core, for tests and benchmarks
+const LAST_BACKEND = Ref{Symbol}(:none)
+
+"""
+    _core(f, x; kw...)
+
+An antiderivative of `f` in `x` from the backends, in the order of the current options;
+`kw` are RischIntegrate's (`sign`, the sign oracle, ...). The first answer is taken, except
+that a SymJOSR answer that fails verification is held back while another backend is tried,
+and with `method = :shortest` both are run. With no answer, RischIntegrate's exception is
+thrown (`NotElementary` when it proved there is no elementary antiderivative, which the
+definite-integral code relies on), else an `ArgumentError`.
+"""
+function _core(f::Sym, x::Sym; kw...)
+    o = _OPTS[]
+    err = nothing                  # RischIntegrate's exception
+    held = nothing                 # an unverified SymJOSR answer
+    found = Any[]                  # (backend, answer) with :shortest
+    for b in _order(o, f, x)
+        r = if b === :risch
+            try
+                _risch(f, x; kw...)
+            catch e
+                e isa InterruptException && rethrow()
+                err = e
+                nothing
+            end
+        else
+            F = _osr(f, x, o.timeout)
+            if F !== nothing && o.check && !_verified(F, f, x)
+                held === nothing && (held = F)
+                F = nothing
+            end
+            F
+        end
+        r === nothing && continue
+        o.method === :shortest || (LAST_BACKEND[] = b; return r)
+        push!(found, (b, r))
+    end
+    if !isempty(found)
+        b, r = argmin(p -> leafcount(p[2]), found)
+        LAST_BACKEND[] = b
+        return r
+    end
+    if held !== nothing
+        LAST_BACKEND[] = :osr_unverified
+        return held
+    end
+    LAST_BACKEND[] = :none
+    err === nothing || throw(err)
+    throw(ArgumentError("integrate: no antiderivative found for $f in $x"))
+end
+
+_isintexp(e::Sym) = e.kind == SymJ.NUMBER && SymJ.isexact(e.num) && SymJ._isint(e.num)

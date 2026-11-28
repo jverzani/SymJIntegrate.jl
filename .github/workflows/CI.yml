@@ -16,6 +16,9 @@ jobs:
     name: Julia ${{ matrix.version }} - ${{ matrix.os }} - ${{ matrix.arch }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
+    # a prerelease failure shows on its job but does not fail the workflow (prereleases
+    # have compiler bugs, e.g. JuliaLang/julia#64250 in 1.14.0-alpha2)
+    continue-on-error: ${{ matrix.version == 'pre' }}
     permissions: # needed to allow julia-actions/cache to proactively delete old caches that it has created
       actions: write
       contents: read
@@ -23,25 +26,38 @@ jobs:
       fail-fast: false
       matrix:
         version:
-          - '1.10'
+          - '1.12'
           - '1.13'
           - 'pre'
         os:
           - ubuntu-latest
         arch:
           - x64
-          - x86
+        include:
+          # the latest release on Windows and macOS (macos-latest runners are Apple silicon)
+          - version: '1'
+            os: windows-latest
+            arch: x64
+          - version: '1'
+            os: macos-latest
+            arch: aarch64
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: julia-actions/setup-julia@v3
         with:
           version: ${{ matrix.version }}
           arch: ${{ matrix.arch }}
-      - uses: julia-actions/cache@v2
+      - uses: julia-actions/cache@v3
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
+        with:
+          # no coverage on 1.12: compiling SymJ's extensions with coverage instrumentation
+          # takes over an hour there (fine without it, and with it on 1.13)
+          coverage: ${{ matrix.version != '1.12' }}
       - uses: julia-actions/julia-processcoverage@v1
-      - uses: codecov/codecov-action@v6
+        if: matrix.version != '1.12'
+      - uses: codecov/codecov-action@v7
+        if: matrix.version != '1.12'
         with:
           files: lcov.info
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -54,11 +70,11 @@ jobs:
       contents: write
       statuses: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: julia-actions/setup-julia@v3
         with:
           version: '1'
-      - uses: julia-actions/cache@v2
+      - uses: julia-actions/cache@v3
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-docdeploy@v1
         env:

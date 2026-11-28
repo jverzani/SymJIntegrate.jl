@@ -1,0 +1,58 @@
+# how the backends are chosen and combined
+@testset "backends" begin
+    @syms x a b
+    B() = SymJIntegrate.LAST_BACKEND[]
+    deriv_ok(F, f; at = 0.7) = abs(N(subs(diff(F, x) - f, x => at))) < 1e-10
+
+    @testset "classification" begin
+        rf = SymJIntegrate.risch_first
+        @test rf(1 / (x^2 + a), x)                       # rational: Risch
+        @test rf((x^3 - 2x + 1) / (x^2 - 1), x)
+        @test !rf(x^2 * exp(x), x)                        # not rational: SymJOSR
+        @test !rf(sqrt(1 - x^2), x)
+        @test !rf(x * sin(x), x)                          # trig: SymJOSR
+        @test !rf(atan(x) / x^2, x)
+        @test !rf(exp(x) * cosh(x), x)
+        @test !SymJIntegrate._isrational(sqrt(x), x)
+        @test SymJIntegrate._isrational(sqrt(a) * x^2 / (x - b), x)
+    end
+
+    @testset "methods" begin
+        @test_throws ArgumentError integrate(x, x; method = :nope)
+        # each backend alone
+        @test isequal(integrate(x^2, x; method = :risch), x^3 / 3) && B() === :risch
+        @test isequal(integrate(x^2, x; method = :osr), x^3 / 3) && B() === :osr
+        # :auto: by the classification
+        F = integrate(x * sin(x), x)
+        @test B() === :osr && deriv_ok(F, x * sin(x))
+        F = integrate(1 / (x^3 + 1), x)
+        @test B() === :risch && deriv_ok(F, 1 / (x^3 + 1))
+        # parameters by cases come from RischIntegrate
+        @test integrate(1 / (x^2 + a), x) isa SymJ.Cases
+        # :shortest picks the smaller of two answers
+        f = sin(x)^3 * cos(x)^2
+        F = integrate(f, x; method = :shortest)
+        @test deriv_ok(F, f)
+        @test SymJIntegrate.leafcount(F) <= SymJIntegrate.leafcount(integrate(f, x; method = :risch))
+        # options reach nested integrals (iterated, by pieces)
+        @test integrate(x * sin(x), (x, 0, SymJ.PI); method = :risch) == SymJ.PI
+        @test integrate(x * sin(x), (x, 0, SymJ.PI); method = :osr) == SymJ.PI
+    end
+
+    @testset "fallback" begin
+        # (examples from SymJOSR's notes/risch-comparison, solved by one backend only)
+        # SymJOSR with no answer (no time: timeout = 0), RischIntegrate's
+        for f in (log(sin(x)) / (sin(x) + 1), 1 / sqrt(csc(x)^2 - 1))
+            @test SymJIntegrate._osr(f, x, 0.0) === nothing
+            F = integrate(f, x; timeout = 0)
+            @test B() === :risch && deriv_ok(F, f; at = 0.4)
+        end
+        # RischIntegrate fails, SymJOSR has an answer
+        f = SF.sinint(x)^2
+        @test_throws Exception integrate(f, x; method = :risch)
+        F = integrate(f, x; method = :risch_osr)
+        @test B() === :osr && deriv_ok(F, f)
+        # nothing from either: RischIntegrate's exception
+        @test_throws RischIntegrate.NotElementary integrate(exp(exp(x)) / log(x), x)
+    end
+end

@@ -1,5 +1,15 @@
 *.jl.*.cov
 *.jl.cov
 *.jl.mem
-/docs/Manifest*.toml
 /docs/build/
+
+# Manifests, in any directory (a package does not commit its own)
+Manifest*.toml
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+*.swp
+*~
+.DS_Store
