@@ -1,0 +1,6 @@
+[deps]
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+SymJIntegrate = "b698b0aa-5bc2-47ad-9e7d-6693c2c22ae1"
+
+[sources]
+SymJIntegrate = {path = ".."}
