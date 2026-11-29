@@ -88,4 +88,4 @@ timeouts when it is the fallback: a time limit in RischIntegrate would halve it.
   RischIntegrate's (#223, from its `main` until released) likewise, as `risch_timeout`:
   by default none when it goes first, 10 s when it is the fallback.
 * **RischIntegrate main since 1.5.1** has regressions (`notes/risch-handoff-main-regressions.md`):
-  2 tests fail, and a slow one is skipped, until they are fixed. See `notes/handoff.md`.
+  2 tests are marked `@test_broken` and a slow one is skipped until they are fixed. See `notes/handoff.md`.

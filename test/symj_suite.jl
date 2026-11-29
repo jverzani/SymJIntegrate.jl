@@ -431,7 +431,8 @@
         # coordinates (compared by value: forms differ between Julia versions)
         let r = D(x^2 * y(x) * y''(x) ~ (y(x) - x * y'(x))^2, y(x))
             @test r.lhs == y(x)
-            @test iszero(simplify(r.rhs - C2 * x * exp(C1 / x)))
+            # (broken: a regression on RischIntegrate main since 1.5.1, notes/risch-handoff-main-regressions.md)
+            @test_broken iszero(simplify(r.rhs - C2 * x * exp(C1 / x)))
         end
         let r = D(y(x) * y''(x) ~ y'(x)^2 + y(x) * y'(x) / x, y(x))
             @test r.lhs == y(x)
@@ -727,7 +728,8 @@
     @testset "missing cases (SymPy review, round 11)" begin
         @syms n
         # x q(x) with q symmetric about the middle; log sin over [0, π/2] (#16396, #16084)
-        @test integrate(x * sin(x) / (1 + cos(x)^2), (x, 0, PI)) == PI^2 / 4
+        # (broken: -π²/4 on RischIntegrate main since 1.5.1, notes/risch-handoff-main-regressions.md)
+        @test_broken integrate(x * sin(x) / (1 + cos(x)^2), (x, 0, PI)) == PI^2 / 4
         @test N(integrate(log(sin(x)), (x, 0, PI / 2))) ≈ -pi * log(2) / 2
         # xⁿ e^(-x) log x with no assumption: Cases, divergence in its own case (#15432)
         @test integrate(x^n * exp(-x) * log(x), (x, 0, Inf)) isa SymJ.Cases

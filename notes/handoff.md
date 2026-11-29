@@ -33,18 +33,18 @@ for the design: how the backends are combined, and why.
 
 With RischIntegrate main:
 
-- **Fails (left failing, on purpose):** `symj_suite.jl`, "RischIntegrate: differential
+- **Marked `@test_broken`:** `symj_suite.jl`, "RischIntegrate: differential
   equations", `D(x^2 * y(x) * y''(x) ~ (y(x) - x * y'(x))^2, y(x))` (half the solution
   family lost). Also "missing cases (SymPy review, round 11)",
   `integrate(x * sin(x) / (1 + cos(x)^2), (x, 0, PI)) == PI^2 / 4`, which gives −π²/4.
-  Both are regressions in RischIntegrate. When it's fixed, they should pass with no change
-  here.
+  Both are regressions in RischIntegrate. When it's fixed, they report an "Unexpected
+  Pass": then change them back to `@test`.
 - **Skipped (`@test_skip`):** "Fresnel integrals", the ∫∫ sin(x² + a²) over the disc that
   expects `RischNotImplemented`. It takes about 15 min on main (24 s on 1.5.1), which was
   36 of the 38 minutes. **Turn it back on** once RischIntegrate fixes the slowdown.
 - **Not re-run after these changes:** the full suite in either mode with RischIntegrate
   main, and the `:auto` mode with the time limits. CI on the PR is the first full run.
-  Expect the 2 failures above in both modes, and possibly others in `:auto`.
+  The 2 tests above are broken, not failing, in both modes; there may be others in `:auto`.
 
 ## Open questions and next steps, in rough order
 
