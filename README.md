@@ -85,4 +85,7 @@ timeouts when it is the fallback: a time limit in RischIntegrate would halve it.
 * **SymJOSR's rules** are downloaded on first use (about 6 s to load).
 * **Time limits.** SymJOSR's `timeout` keyword (SymJOSR #39) is used when the installed
   SymJOSR has it; with an older one this package sets its session-wide deadline.
-  RischIntegrate has no time limit yet (requested: `notes/risch-handoff-timeout.md`).
+  RischIntegrate's (#223, from its `main` until released) likewise, as `risch_timeout`:
+  by default none when it goes first, 10 s when it is the fallback.
+* **RischIntegrate main since 1.5.1** has regressions (`notes/risch-handoff-main-regressions.md`):
+  2 tests fail, and a slow one is skipped, until they are fixed. See `notes/handoff.md`.
