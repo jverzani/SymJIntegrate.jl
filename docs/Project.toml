@@ -4,3 +4,6 @@ SymJIntegrate = "b698b0aa-5bc2-47ad-9e7d-6693c2c22ae1"
 
 [sources]
 SymJIntegrate = {path = ".."}
+
+[compat]
+Documenter = "1.20.0"
