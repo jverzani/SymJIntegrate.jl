@@ -1,4 +1,5 @@
 using SymJ, SymJIntegrate
+const SymJOSR = SymJIntegrate.SymJOSR
 using SymJ: Sym, subs, N, PI, E, IM, ADD, MUL, POW, FN, NUMBER, kind
 using SymJ: AbstractSymbolic, SymNumber, SymFunction, Assumptions, operation
 using Test
@@ -18,7 +19,9 @@ include("backends.jl")
 modes = get(ENV, "SYMJINTEGRATE_SUITE", "both")
 for m in (modes == "both" ? (:risch, :auto) : modes == "none" ? () : (Symbol(modes),))
     @testset "SymJ's integration tests, method = :$m" begin
-        SymJIntegrate.with(SymJIntegrate._OPTS => SymJIntegrate.Options(method = m)) do
+        # (no limit on RischIntegrate: these test answers, not times, and CI runners are slow,
+        # compilation included in the limit)
+        SymJIntegrate.with(SymJIntegrate._OPTS => SymJIntegrate.Options(method = m, risch_timeout = Inf)) do
             include("symj_suite.jl")
         end
     end

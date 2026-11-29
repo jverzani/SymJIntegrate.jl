@@ -83,5 +83,9 @@ timeouts when it is the fallback: a time limit in RischIntegrate would halve it.
   points of both signs and outside the unit interval, or RischIntegrate first when the
   integrand has `abs` or parameters, are possible remedies.
 * **SymJOSR's rules** are downloaded on first use (about 6 s to load).
-* **Wanted upstream:** a time limit in RischIntegrate; a `timeout` keyword in
-  `SymJOSR.integrate` (this package sets its internal deadline).
+* **Time limits.** SymJOSR's `timeout` keyword (SymJOSR #39) is used when the installed
+  SymJOSR has it; with an older one this package sets its session-wide deadline.
+  RischIntegrate's (#223, from its `main` until released) likewise, as `risch_timeout`:
+  by default none when it goes first, 10 s when it is the fallback.
+* **RischIntegrate main since 1.5.1** has regressions (`notes/risch-handoff-main-regressions.md`):
+  2 tests are marked `@test_broken` and a slow one is skipped until they are fixed. See `notes/handoff.md`.
