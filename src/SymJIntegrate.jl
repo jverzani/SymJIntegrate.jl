@@ -62,6 +62,8 @@ Keywords for the backends (see [`SymJIntegrate.Options`](@ref)):
 * `timeout = 10.0`: seconds for SymJOSR;
 * `risch_timeout = nothing`: seconds for RischIntegrate (by default 10 s when it is the
   fallback, no limit when it goes first);
+  as the fallback it may run out of time before proving non-elementarity, giving
+  `RischIntegrate.TimedOut` in place of `NotElementary`;
 * `check = true`: verify SymJOSR's answers numerically.
 
 Other keywords are passed to RischIntegrate's `risch_integrate`.

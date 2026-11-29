@@ -15,7 +15,7 @@ jobs:
   test:
     name: Julia ${{ matrix.version }} - ${{ matrix.os }} - ${{ matrix.arch }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     # a prerelease failure shows on its job but does not fail the workflow (prereleases
     # have compiler bugs, e.g. JuliaLang/julia#64250 in 1.14.0-alpha2)
     continue-on-error: ${{ matrix.version == 'pre' }}

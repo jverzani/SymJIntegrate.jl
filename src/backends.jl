@@ -32,6 +32,9 @@ How [`integrate`](@ref) uses its backends; each is also a keyword of `integrate`
   The limit is per antiderivative, can be overrun by one step RischIntegrate cannot
   divide (rarely more than a few seconds), and counts compilation: the first calls of a
   session are slower. Used only with a RischIntegrate that takes it (#223).
+  As the fallback, it can run out of time before it proves there is no elementary
+  antiderivative: `TimedOut` then comes in place of `NotElementary`. Pass
+  `risch_timeout = Inf` for the proof.
 * `check`: check SymJOSR's answers by differentiating at random points; one that fails is
   kept only if no other backend gives an answer.
 """

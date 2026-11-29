@@ -52,7 +52,7 @@
         # SymJOSR with no answer (no time: timeout = 0), RischIntegrate's
         for f in (log(sin(x)) / (sin(x) + 1), 1 / sqrt(csc(x)^2 - 1))
             @test SymJIntegrate._osr(f, x, 0.0) === nothing
-            F = integrate(f, x; timeout = 0)
+            F = integrate(f, x; timeout = 0, risch_timeout = Inf)   # (no limit: CI runners compile slowly)
             @test B() === :risch && deriv_ok(F, f; at = 0.4)
         end
         # RischIntegrate's time limit (RischIntegrate #223), when it has one: none when it
@@ -70,7 +70,11 @@
             # out of time in both: RischIntegrate's TimedOut, not NotElementary
             @test_throws RischIntegrate.TimedOut integrate(f, x; method = :osr_risch, timeout = 0, risch_timeout = 0)
         end
-        # nothing from either: RischIntegrate's exception
-        @test_throws RischIntegrate.NotElementary integrate(exp(exp(x)) / log(x), x)
+        # nothing from either: RischIntegrate's exception. Without a limit its proof,
+        # NotElementary; with the default limit on it as the fallback (10 s, compilation
+        # included) it may run out of time first, on a slow machine: TimedOut
+        f = exp(exp(x)) / log(x)
+        @test_throws RischIntegrate.NotElementary integrate(f, x; risch_timeout = Inf)
+        @test_throws (SymJIntegrate._risch_has_timeout() ? Union{RischIntegrate.NotElementary,RischIntegrate.TimedOut} : RischIntegrate.NotElementary) integrate(f, x)
     end
 end
