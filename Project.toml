@@ -11,7 +11,7 @@ SymJOSR = "e79e1aeb-f1e6-4c79-b7b9-f0872eb2a392"
 
 [sources]
 SymJ = {rev = "main", url = "https://github.com/jverzani/SymJ.jl"}
-SymJOSR = {rev = "main", url = "https://github.com/jverzani/SymJOSR.jl"}
+SymJOSR = {rev = "integrate-timeout", url = "https://github.com/jverzani/SymJOSR.jl"}
 
 [compat]
 PrecompileTools = "1"

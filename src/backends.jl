@@ -57,15 +57,35 @@ _risch(f::Sym, x::Sym; kw...) = RischIntegrate.risch_integrate(f, x; kw...)
 # SymJOSR: an answer (a Sym) or nothing (no rule applied, a cycle, or out of time)
 function _osr(f::Sym, x::Sym, timeout::Float64)
     R = SymJOSR.load_rules()
+    try
+        # (its timeout keyword, SymJOSR #39: nothing when out of time, and a deadline per
+        # call, task-safe)
+        _osr_has_timeout() && return SymJOSR.integrate(f, x; rules = R, timeout)
+        _osr_deadline(f, x, R, timeout)
+    catch err
+        err isa InterruptException && rethrow()
+        # (a rule's right side that errors is a rule gap, not an answer)
+        nothing
+    end
+end
+
+# does SymJOSR.integrate take a timeout (SymJOSR #39)?
+const _OSR_TIMEOUT = Ref{Union{Nothing,Bool}}(nothing)
+function _osr_has_timeout()
+    _OSR_TIMEOUT[] === nothing && (_OSR_TIMEOUT[] = any(m -> :timeout in Base.kwarg_decl(m), methods(SymJOSR.integrate)))
+    _OSR_TIMEOUT[]::Bool
+end
+
+# a SymJOSR from before #39: its session-wide deadline, set and restored here (not
+# task-safe). Remove once SymJIntegrate requires a SymJOSR with the keyword.
+function _osr_deadline(f::Sym, x::Sym, R, timeout::Float64)
     old = SymJOSR._DEADLINE[]
     SymJOSR._DEADLINE[] = min(old, time() + timeout)
     try
         SymJOSR.integrate(f, x; rules = R)
     catch err
-        err isa InterruptException && rethrow()
         err isa SymJOSR.TimedOut && return nothing
-        # (a rule's right side that errors is a rule gap, not an answer)
-        nothing
+        rethrow()
     finally
         SymJOSR._DEADLINE[] = old
     end

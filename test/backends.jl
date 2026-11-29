@@ -42,6 +42,12 @@
     end
 
     @testset "fallback" begin
+        # SymJOSR's own timeout keyword (SymJOSR #39), when it has one: out of time is nothing
+        if SymJIntegrate._osr_has_timeout()
+            t = @elapsed r = SymJIntegrate._osr(sqrt(tan(x)), x, 1e-3)
+            @test r === nothing && t < 1.0
+            @test SymJOSR._DEADLINE[] == Inf                 # the session-wide deadline untouched
+        end
         # (examples from SymJOSR's notes/risch-comparison, solved by one backend only)
         # SymJOSR with no answer (no time: timeout = 0), RischIntegrate's
         for f in (log(sin(x)) / (sin(x) + 1), 1 / sqrt(csc(x)^2 - 1))
