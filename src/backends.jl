@@ -9,13 +9,13 @@
 #     special functions. It takes the assumptions (a sign oracle), so SymJ gets answers by
 #     cases on the signs of parameters (∫ 1/(x² + a) dx: atan for a > 0, log for a < 0).
 #     It proves non-elementarity (`NotElementary`), which the definite-integral code uses.
-#     It has no time limit.
+#     A time limit (its `timeout`, RischIntegrate #223) is used when it is the fallback.
 #   SymJOSR: RUBI's rules. Broader coverage on RUBI's test suite and usually smaller
 #     answers (trig, hyperbolic, inverse functions), but the answers are generic, over ℂ,
 #     with no cases, and are not verified by construction. It has a time limit.
 
 """
-    SymJIntegrate.Options(; method = :auto, timeout = 10.0, check = true)
+    SymJIntegrate.Options(; method = :auto, timeout = 10.0, risch_timeout = nothing, check = true)
 
 How [`integrate`](@ref) uses its backends; each is also a keyword of `integrate`.
 
@@ -25,13 +25,20 @@ How [`integrate`](@ref) uses its backends; each is also a keyword of `integrate`
   * `:risch`, `:osr`: that backend only.
   * `:risch_osr`, `:osr_risch`: both, in that order.
   * `:shortest`: both; the answer with the smaller leaf count.
-* `timeout`: seconds for SymJOSR (RischIntegrate has no limit).
+* `timeout`: seconds for SymJOSR.
+* `risch_timeout`: seconds for RischIntegrate. `nothing` (the default): no limit when it
+  is tried first (rational integrands, definite integrals, `dsolve`, `method = :risch`),
+  `SymJIntegrate.RISCH_FALLBACK_TIMEOUT[]` (10 s) when it is the fallback after SymJOSR.
+  The limit is per antiderivative, can be overrun by one step RischIntegrate cannot
+  divide (rarely more than a few seconds), and counts compilation: the first calls of a
+  session are slower. Used only with a RischIntegrate that takes it (#223).
 * `check`: check SymJOSR's answers by differentiating at random points; one that fails is
   kept only if no other backend gives an answer.
 """
 Base.@kwdef struct Options
     method::Symbol = :auto
     timeout::Float64 = 10.0
+    risch_timeout::Union{Nothing,Float64} = nothing
     check::Bool = true
     # try SymJOSR after RischIntegrate proved there is no elementary antiderivative?
     after_not_elementary::Bool = true
@@ -42,17 +49,36 @@ const _OPTS = ScopedValue(Options())
 
 # the options of an outer call, with those given here changed (nested integrate calls in
 # glue.jl, which pass no options, keep the outer call's)
-function _options(; method = nothing, timeout = nothing, check = nothing)
+function _options(; method = nothing, timeout = nothing, risch_timeout = nothing, check = nothing)
     o = _OPTS[]
     m = something(method, o.method)
     m in METHODS || throw(ArgumentError("integrate: method = :$m is not one of $(join(METHODS, ", "))"))
-    Options(m, Float64(something(timeout, o.timeout)), something(check, o.check), o.after_not_elementary)
+    rt = risch_timeout === nothing ? o.risch_timeout : Float64(risch_timeout)
+    Options(; method = m, timeout = Float64(something(timeout, o.timeout)), risch_timeout = rt,
+            check = something(check, o.check), after_not_elementary = o.after_not_elementary)
 end
 
 # ---- the backends ------------------------------------------------------------------
 
 # RischIntegrate: its answer (a Sym or an IntegralWithRootSums), or its exception
-_risch(f::Sym, x::Sym; kw...) = RischIntegrate.risch_integrate(f, x; kw...)
+# (RischIntegrate.TimedOut past a finite `limit`, with a RischIntegrate that takes one)
+function _risch(f::Sym, x::Sym, limit::Float64; kw...)
+    isfinite(limit) && _risch_has_timeout() && return RischIntegrate.risch_integrate(f, x; timeout = limit, kw...)
+    RischIntegrate.risch_integrate(f, x; kw...)
+end
+
+const RISCH_FALLBACK_TIMEOUT = Ref(10.0)
+
+# does risch_integrate take a timeout (RischIntegrate #223)? (integrate forwards kw..., so
+# its methods do not show it)
+const _RISCH_TIMEOUT = Ref{Union{Nothing,Bool}}(nothing)
+function _risch_has_timeout()
+    _RISCH_TIMEOUT[] === nothing && (_RISCH_TIMEOUT[] = any(m -> :timeout in Base.kwarg_decl(m), methods(RischIntegrate.risch_integrate)))
+    _RISCH_TIMEOUT[]::Bool
+end
+
+# the limit for RischIntegrate, tried `first` or not
+_risch_limit(o::Options, first::Bool) = something(o.risch_timeout, first ? Inf : RISCH_FALLBACK_TIMEOUT[])
 
 # SymJOSR: an answer (a Sym) or nothing (no rule applied, a cycle, or out of time)
 function _osr(f::Sym, x::Sym, timeout::Float64)
@@ -180,10 +206,10 @@ function _core(f::Sym, x::Sym; kw...)
     err = nothing                  # RischIntegrate's exception
     held = nothing                 # an unverified SymJOSR answer
     found = Any[]                  # (backend, answer) with :shortest
-    for b in _order(o, f, x)
+    for (i, b) in enumerate(_order(o, f, x))
         r = if b === :risch
             try
-                _risch(f, x; kw...)
+                _risch(f, x, _risch_limit(o, i == 1); kw...)
             catch e
                 e isa InterruptException && rethrow()
                 err = e
@@ -223,4 +249,5 @@ _isintexp(e::Sym) = e.kind == SymJ.NUMBER && SymJ.isexact(e.num) && SymJ._isint(
 # for every integrand, SymJOSR as the fallback except after NotElementary (the definite
 # integral then has its own ways: an unevaluated integral, differentiation under the
 # integral sign; SymJOSR's special-function answers, gamma(1/3, -x^3), defeat its limits)
-_risch_first_options(o::Options) = o.method === :auto ? Options(:risch_osr, o.timeout, o.check, false) : o
+_risch_first_options(o::Options) = o.method === :auto ?
+    Options(; method = :risch_osr, timeout = o.timeout, risch_timeout = o.risch_timeout, check = o.check, after_not_elementary = false) : o

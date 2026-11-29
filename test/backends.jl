@@ -55,11 +55,21 @@
             F = integrate(f, x; timeout = 0)
             @test B() === :risch && deriv_ok(F, f; at = 0.4)
         end
-        # RischIntegrate fails, SymJOSR has an answer
-        f = SF.sinint(x)^2
-        @test_throws Exception integrate(f, x; method = :risch)
-        F = integrate(f, x; method = :risch_osr)
-        @test B() === :osr && deriv_ok(F, f)
+        # RischIntegrate's time limit (RischIntegrate #223), when it has one: none when it
+        # goes first, RISCH_FALLBACK_TIMEOUT[] after SymJOSR, risch_timeout to set it
+        O = SymJIntegrate.Options
+        @test SymJIntegrate._risch_limit(O(), true) == Inf
+        @test SymJIntegrate._risch_limit(O(), false) == SymJIntegrate.RISCH_FALLBACK_TIMEOUT[] == 10.0
+        @test SymJIntegrate._risch_limit(O(risch_timeout = 2.0), true) == 2.0
+        if SymJIntegrate._risch_has_timeout()
+            f = x^2 * exp(x)
+            @test_throws RischIntegrate.TimedOut integrate(f, x; method = :risch, risch_timeout = 0)
+            # RischIntegrate fails (out of time), SymJOSR has an answer
+            F = integrate(f, x; method = :risch_osr, risch_timeout = 0)
+            @test B() === :osr && deriv_ok(F, f)
+            # out of time in both: RischIntegrate's TimedOut, not NotElementary
+            @test_throws RischIntegrate.TimedOut integrate(f, x; method = :osr_risch, timeout = 0, risch_timeout = 0)
+        end
         # nothing from either: RischIntegrate's exception
         @test_throws RischIntegrate.NotElementary integrate(exp(exp(x)) / log(x), x)
     end
