@@ -23,33 +23,32 @@ for the design: how the backends are combined, and why.
   - `risch-handoff-main-regressions.md`: **open**. RischIntegrate main since 1.5.1 has 3
     regressions; the RischIntegrate side is looking into them.
 
-## Test status (local, Julia 1.13.4)
+## Test status (local, Julia 1.13.4, 2026-12-02)
 
-| | registered RischIntegrate 1.5.1 | RischIntegrate main |
-|---|---|---|
-| `test/backends.jl` | 27 of 27 (main) | 33 of 33 (`timeouts`) |
-| SymJ's suite, `:risch` | 505 of 505, about 2.5 min | 503 of 505, 38 min |
-| SymJ's suite, `:auto` | 503, 2 broken | not run to the end |
+With RischIntegrate main after #224 and #225, SymJOSR main and SymJ main:
 
-With RischIntegrate main:
+| | Result |
+|---|---|
+| `test/backends.jl` | 34 of 34 |
+| SymJ's suite, `:risch` | 505, 1 broken, 5.6 min |
+| SymJ's suite, `:auto` | 503, 3 broken, 3.5 min |
 
-- **Marked `@test_broken`:** `symj_suite.jl`, "RischIntegrate: differential
-  equations", `D(x^2 * y(x) * y''(x) ~ (y(x) - x * y'(x))^2, y(x))` (half the solution
-  family lost). Also "missing cases (SymPy review, round 11)",
-  `integrate(x * sin(x) / (1 + cos(x)^2), (x, 0, PI)) == PI^2 / 4`, which gives −π²/4.
-  Both are regressions in RischIntegrate. When it's fixed, they report an "Unexpected
-  Pass": then change them back to `@test`.
-- **Skipped (`@test_skip`):** "Fresnel integrals", the ∫∫ sin(x² + a²) over the disc that
-  expects `RischNotImplemented`. It takes about 15 min on main (24 s on 1.5.1), which was
-  36 of the 38 minutes. **Turn it back on** once RischIntegrate fixes the slowdown.
-- **Not re-run after these changes:** the full suite in either mode with RischIntegrate
-  main, and the `:auto` mode with the time limits. CI on the PR is the first full run.
-  The 2 tests above are broken, not failing, in both modes; there may be others in `:auto`.
+The broken tests:
+
+- **Both modes:** "missing cases (SymPy review, round 11)",
+  `integrate(x * sin(x) / (1 + cos(x)^2), (x, 0, PI))` is a float equal to π²/4, not
+  `PI^2 / 4`. That's inexact since RischIntegrate #224, which fixed its sign. The numeric
+  check passes, the exact one is `@test_broken`. See
+  `notes/risch-handoff-main-regressions.md`, status section.
+- **`:auto` only:** the 2 over-ℝ tests (below).
+
+RischIntegrate's other two regressions are fixed: the dsolve test passes again, and the
+double integral over the disc runs again (49 s, was 15 min).
 
 ## Open questions and next steps, in rough order
 
-1. **RischIntegrate's regressions**: wait for its fixes, re-enable the skipped test, and
-   run the full suite. Then re-check the `:auto` numbers.
+1. **The inexact definite integral** (RischIntegrate #224): when RischIntegrate has a fix,
+   the `@test_broken` reports an "Unexpected Pass"; change it back to `@test`.
 2. **Over ℝ or over ℂ** (the user's decision, deferred). SymJOSR's indefinite answers can
    be real on only part of the line: `∫ log|x² - y²| dx` is an atanh form, 2 tests marked
    `broken = osr_first`. The README lists two candidate remedies: check SymJOSR's answers

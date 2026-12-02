@@ -87,5 +87,6 @@ timeouts when it is the fallback: a time limit in RischIntegrate would halve it.
   SymJOSR has it; with an older one this package sets its session-wide deadline.
   RischIntegrate's (#223, from its `main` until released) likewise, as `risch_timeout`:
   by default none when it goes first, 10 s when it is the fallback.
-* **RischIntegrate main since 1.5.1** has regressions (`notes/risch-handoff-main-regressions.md`):
-  2 tests are marked `@test_broken` and a slow one is skipped until they are fixed. See `notes/handoff.md`.
+* **RischIntegrate main**: of the regressions since 1.5.1
+  (`notes/risch-handoff-main-regressions.md`), one is left: ∫₀^π x sin x/(1 + cos² x) dx
+  comes out as a float, not `π^2/4` (the exact check is `@test_broken`). See `notes/handoff.md`.
