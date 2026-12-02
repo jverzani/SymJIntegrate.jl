@@ -1,17 +1,23 @@
 # Simulates dispatch policies for SymJIntegrate's `method = :auto` on a recorded run of
-# both backends: SymJOSR's notes/risch-comparison/results.tsv (each problem run by
-# SymJOSR and by RischIntegrate, 60 s limit, answers checked numerically).
+# both backends, each problem run by SymJOSR and by RischIntegrate, answers checked
+# numerically: bench/worker.jl's output (bench/driver.py), or SymJOSR's older
+# notes/risch-comparison/results.tsv (60 s limit; piecewise answers re-checked in
+# rescore_out.tsv beside it).
 #
-#   julia --project=. bench/policy.jl path/to/results.tsv [path/to/rescore_out.tsv]
+#   julia --project=. bench/policy.jl path/to/results.tsv [path/to/rescore_out.tsv] [--steady]
 #
 # A policy is an order of the backends per integrand; a problem is solved by the first
 # backend in its order that verified, and costs the times of the backends tried up to it
-# (a failure costs its time, a timeout 60 s).
+# (a failure costs its time). With --steady (worker.jl's output only), a call's time is
+# its second run where there is one: without the compilation the first run paid, which
+# falls on whichever problem of a shard first takes a route.
 using SymJ, SymJOSR, SymJIntegrate
 const JSON = SymJOSR.JSON
 const S = SymJOSR
-const res = ARGS[1]
-const rescore = length(ARGS) > 1 ? ARGS[2] : joinpath(dirname(res), "rescore_out.tsv")
+const STEADY = "--steady" in ARGS
+const args = filter(a -> a != "--steady", ARGS)
+const res = args[1]
+const rescore = length(args) > 1 ? args[2] : joinpath(dirname(res), "rescore_out.tsv")
 
 root = joinpath(S.rules_dir(), "tests")
 cache = Dict{String,Dict{Int,Any}}()
@@ -23,7 +29,12 @@ for l in eachline(res)
     length(c) >= 7 || continue
     k = (String(c[2]), parse(Int, c[3]))
     d = get!(rows, k, Dict{String,Any}())
-    d[c[1]] = (st = Symbol(c[4]), t = c[4] == "timeout" ? 60.0 : parse(Float64, c[5]), leaves = parse(Int, c[6]))
+    t = something(tryparse(Float64, c[5]), 60.0)
+    c[4] == "timeout" && t <= 0 && (t = 60.0)
+    # (worker.jl: column 7 the time of a second run, -1 for none; older runs: an op count)
+    t2 = occursin('.', c[7]) ? parse(Float64, c[7]) : -1.0
+    STEADY && t2 >= 0 && (t = t2)
+    d[c[1]] = (st = Symbol(c[4]), t = t, leaves = parse(Int, c[6]))
 end
 # RischIntegrate's piecewise answers re-checked branch by branch: all branches verified
 if isfile(rescore)
@@ -56,12 +67,12 @@ ks = [k for k in keys(rows) if haskey(feat, k) && haskey(rows[k], "OSR") && hask
 println(length(ks), " problems")
 
 ok(r) = r.st === :verified
-function run(order; risch_limit = Inf)
+function run(order; risch_limit = Inf, osr_limit = Inf)
     solved, time, leaves = 0, 0.0, 0
     for k in ks
         for b in order(feat[k])
             r = rows[k][b]
-            lim = b == "RISCH" ? risch_limit : Inf
+            lim = b == "RISCH" ? risch_limit : osr_limit
             time += min(r.t, lim)
             if ok(r) && r.t <= lim
                 solved += 1; leaves += r.leaves
@@ -81,13 +92,28 @@ policies = [
     "risch_first (current)" => f -> f.risch_first ? RO : OR,
     "risch first if rational, no params" => f -> f.rational && !f.params ? RO : OR,
     "risch first if rational or (params, no trig)" => f -> f.rational || (f.params && !f.trig) ? RO : OR,
+    "risch first if no trig" => f -> !f.trig ? RO : OR,
+    "risch first if rational or ≤ 20 leaves" => f -> f.rational || f.leaves <= 20 ? RO : OR,
 ]
 for (name, p) in policies
     println(rpad(name, 38), run(p))
 end
-println("\nwith a time limit on RischIntegrate, policy: risch first if rational")
-for T in (2.0, 5.0, 10.0, 30.0)
-    println(rpad("  limit $T s", 38), run(f -> f.rational ? RO : OR; risch_limit = T))
+println("\nrisch first if rational, with time limits (RischIntegrate as the fallback only; SymJOSR always)")
+for TO in (Inf, 30.0, 10.0, 5.0, 2.0), TR in (Inf, 30.0, 10.0, 5.0, 2.0)
+    # (a limit on RischIntegrate applies when it is the fallback, as in SymJIntegrate)
+    solved, time, leaves = 0, 0.0, 0
+    for k in ks
+        for (i, b) in enumerate(feat[k].rational ? RO : OR)
+            r = rows[k][b]
+            lim = b == "OSR" ? TO : i == 1 ? Inf : TR
+            time += min(r.t, lim)
+            if ok(r) && r.t <= lim
+                solved += 1; leaves += r.leaves
+                break
+            end
+        end
+    end
+    println(rpad("  osr $TO s, risch fallback $TR s", 38), (solved = solved, hours = round(time / 3600, digits = 2), leaves = leaves))
 end
 
 # by class: both verified; medians, and failure costs

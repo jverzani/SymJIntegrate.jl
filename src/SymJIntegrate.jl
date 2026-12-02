@@ -59,7 +59,7 @@ Keywords for the backends (see [`SymJIntegrate.Options`](@ref)):
 
 * `method = :auto`: which backends, in which order (`:risch`, `:osr`, `:risch_osr`,
   `:osr_risch`, `:shortest`);
-* `timeout = 10.0`: seconds for SymJOSR;
+* `timeout = 30.0`: seconds for SymJOSR;
 * `risch_timeout = nothing`: seconds for RischIntegrate (by default 10 s when it is the
   fallback, no limit when it goes first);
   as the fallback it may run out of time before proving non-elementarity, giving
@@ -73,7 +73,8 @@ when there is provably no elementary antiderivative.
 """
 function integrate(args...; method = nothing, timeout = nothing, risch_timeout = nothing, check = nothing, kw...)
     o = _options(; method, timeout, risch_timeout, check)
-    with(() -> _integrate(_sym_first(args)...; kw...), _OPTS => o)
+    # (a budget of time per call, shared by the calls inside it; see _Budget)
+    with(() -> _integrate(_sym_first(args)...; kw...), _OPTS => o, _BUDGET => _Budget())
 end
 
 _sym_first(args) = isempty(args) || !(args[1] isa Number) ? args : (Sym(args[1]), args[2:end]...)
