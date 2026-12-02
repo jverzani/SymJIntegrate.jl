@@ -24,8 +24,7 @@ How [`integrate`](@ref) uses its backends; each is also a keyword of `integrate`
     (see [`risch_first`](@ref)), SymJOSR as the fallback. Otherwise a quick try of
     RischIntegrate (`risch_quick` seconds), then SymJOSR, then RischIntegrate again (its
     fallback limit) if the quick try ran out of time or its answer wasn't taken: only a
-    plain answer is (see `_plain`), not one with root sums, or complex; and when the call's
-    answer comes by cases from it, the call is redone with SymJOSR first.
+    plain answer is (see `_plain`), not one by cases, with root sums, or complex.
   * `:risch`, `:osr`: that backend only.
   * `:risch_osr`, `:osr_risch`: both, in that order.
   * `:shortest`: both; the answer with the smaller leaf count.
@@ -250,8 +249,12 @@ function _core(f::Sym, x::Sym; kw...)
                 # (its budget for this integrate call spent: out of time, without a call)
                 left > 0 || throw(_timed_out(lim))
                 if b === :risch_quick
-                    F = _risch(f, x, left; kw...)
-                    _plain(F, f) ? (bud.quick = true; F) : (gated = true; nothing)
+                    # (a sign the assumptions leave open: noted, and not recorded for cases)
+                    asked = Ref(false)
+                    kq = haskey(kw, :sign) ?
+                        (; kw..., sign = p -> (s = kw[:sign](p); s === nothing && (asked[] = true); s)) : kw
+                    F = with(() -> _risch(f, x, left; kq...), _QUICK => true)
+                    _plain(F, f, asked[]) ? F : (gated = true; nothing)
                 else
                     _risch(f, x, left; kw...)
                 end
@@ -312,19 +315,21 @@ _risch_first_options(o::Options) = o.method === :auto ?
 mutable struct _Budget
     risch::Float64
     osr::Float64
-    quick::Bool          # an answer of :auto's quick try of RischIntegrate taken
 end
-_Budget(r = 0.0, o = 0.0) = _Budget(r, o, false)
+_Budget() = _Budget(0.0, 0.0)
 # (nothing outside an integrate call: each backend call its own budget then)
 const _BUDGET = ScopedValue{Union{Nothing,_Budget}}(nothing)
 
-# Is the quick try's answer F to f taken: a single expression (no root sums), with no i
-# unless f has one? Otherwise SymJOSR's answer is preferred: generic, real, checked. (An
-# answer by cases is caught after the whole call, where cases that come to one answer are
-# merged: integrate redoes a call with SymJOSR first when the quick try gave cases. In the
-# 2026-12-02 benchmark, the quick try's answers by cases, root sums and complex forms lost
-# 47 checked answers of 1,382.)
-_plain(F, f::Sym) = F isa Sym && (!SymJ._has_imag_unit(F) || SymJ._has_imag_unit(f))
+# Is the quick try's answer F to f taken: a single expression (no root sums), with no sign
+# of a parameter left open (asked: RischIntegrate asked one the assumptions don't decide;
+# its answer would come by cases), and no i unless f has one? Otherwise SymJOSR's answer
+# is preferred: generic, real, checked. (2026-12-02, the RUBI sample: with this gate, the
+# same 1,370 verified as SymJOSR first in 2% more time; without it, 47 fewer; with the
+# sign check after the whole call instead, cases redone, 12 fewer in 17% more time.)
+_plain(F, f::Sym, asked::Bool) = F isa Sym && !asked && (!SymJ._has_imag_unit(F) || SymJ._has_imag_unit(f))
+
+# during :auto's quick try of RischIntegrate (see _core, and the sign oracle in glue.jl)
+const _QUICK = ScopedValue(false)
 
 _istimedout(e) = isdefined(RischIntegrate, :TimedOut) && e isa RischIntegrate.TimedOut
 

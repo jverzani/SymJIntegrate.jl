@@ -104,9 +104,9 @@
         # y > 0 (SymPy #7158)
         let y = Sym(:y)
             @test ∫(SymJ.piecewise((y ~ 0) => 1, true => x * y), x) == SymJ.piecewise((y ~ 0) => x, true => x^2 * y / 2)
-            # (risch_quick = Inf: RischIntegrate's answer with :auto too, real on the whole line,
-            # whatever the machine's speed; the quick try of 0.5 s gives it on a fast one)
-            F = ∫(log(abs(x^2 - y^2)), x; assume = (y ≫ 0,), risch_quick = Inf)
+            # (RischIntegrate's answer, real on the whole line; :auto gives SymJOSR's, below:
+            # the quick try's answer needs a sign the assumptions leave open)
+            F = ∫(log(abs(x^2 - y^2)), x; assume = (y ≫ 0,), method = :risch)
             @test N(subs(diff(F, x), x => 1, y => 3)) ≈ log(8)
             @test N(subs(diff(F, x), x => 4, y => 3)) ≈ log(7)
             # SymJOSR's answer is an atanh form, real only for |x| < y: over ℝ or over ℂ is an

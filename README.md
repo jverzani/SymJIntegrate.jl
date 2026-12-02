@@ -36,10 +36,9 @@ integrand it calls `_core` (`src/backends.jl`), which tries the backends in turn
   rational in `x`, then SymJOSR. Otherwise a quick try of RischIntegrate
   (`risch_quick = 0.5` seconds), then SymJOSR, then RischIntegrate again if the quick try
   ran out of time or its answer wasn't taken. The quick try's answer is taken only when
-  it's plain: one expression, with no root sums and no `i` unless the integrand has one.
-  When the whole call's answer still comes by cases from the quick try, it is redone with
-  SymJOSR first (cases that come to one answer are merged before this check). Either way,
-  SymJOSR's generic, checked answer is preferred to those. `risch_quick = 0` gives SymJOSR first.
+  it's plain: one expression, with no parameter's sign left open (that would be an answer
+  by cases), no root sums, and no `i` unless the integrand has one. Otherwise SymJOSR's
+  generic, checked answer is preferred. `risch_quick = 0` gives SymJOSR first.
 * Definite integrals and `dsolve` (through `SymJ._INTEGRATOR`) with `:auto`: RischIntegrate
   first for every integrand, and SymJOSR only when RischIntegrate fails without proving
   `NotElementary`. Their limits at the ends and checks for jumps want real, continuous
@@ -102,6 +101,8 @@ On the RUBI sample, answers are 3% larger in all where both solve, and the same 
 1,159 of 1,366. Without the plain-answer gate, the quick try lost 47 checked answers
 (1,335 against 1,382): it returned RischIntegrate's answers by cases, root sums and
 complex forms in place of SymJOSR's checked ones.
+Gating on the final answer instead (cases that merge into one answer accepted, the rest
+redone with SymJOSR first) verified 12 fewer than SymJOSR first, in 17% more time.
 
 ## Status and open questions
 
