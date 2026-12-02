@@ -42,26 +42,41 @@ integrand it calls `_core` (`src/backends.jl`), which tries the backends in turn
 * `:risch`, `:osr`: one backend. `:risch_osr`, `:osr_risch`: a fixed order.
   `:shortest`: both, the smaller answer.
 * SymJOSR's answers are checked numerically (`check = true`); one that fails is used only
-  if the other backend has nothing. SymJOSR has a time limit (`timeout = 10.0` seconds).
+  if the other backend has nothing. SymJOSR has a time limit (`timeout = 30.0` seconds).
 * With no answer, RischIntegrate's exception is thrown (`NotElementary` when it proved
   there is no elementary antiderivative; the definite-integral code relies on it).
 
-The rule for `:auto` comes from replaying SymJOSR's recorded comparison of the two
-backends (`notes/risch-comparison`: 1,693 problems from RUBI's test suite, 60 s limit)
-with `bench/policy.jl`:
+The rule for `:auto` and the default limits come from a run of both backends, through
+this package, on 1,693 problems from RUBI's test suite (8 from each test file, the sample of
+SymJOSR's `notes/risch-comparison`), 2026-12-02, with each backend limited to 30 s and every
+answer checked numerically (`bench/driver.py`, `bench/worker.jl`). `bench/policy.jl` replays it
+under other policies and limits:
 
 | policy | solved | hours |
 |:--|--:|--:|
-| RischIntegrate only | 844 | 6.60 |
-| SymJOSR only | 1,212 | 1.35 |
-| RischIntegrate, then SymJOSR | 1,350 | 7.48 |
-| SymJOSR, then RischIntegrate | 1,350 | 3.67 |
-| RischIntegrate first if rational (`:auto`) | 1,350 | 3.76 |
-| the same, RischIntegrate limited to 10 s | 1,344 | 2.11 |
+| RischIntegrate only | 941 | 3.79 |
+| SymJOSR only | 1,298 | 1.44 |
+| RischIntegrate, then SymJOSR | 1,393 | 4.78 |
+| SymJOSR, then RischIntegrate | 1,393 | 3.00 |
+| RischIntegrate first if rational | 1,393 | 3.05 |
+| the same, SymJOSR 30 s, RischIntegrate as the fallback 10 s (**`:auto`**) | 1,386 | 2.03 |
+| the same, SymJOSR 10 s (the old default) | 1,364 | 1.62 |
+| the same, SymJOSR 30 s, RischIntegrate as the fallback 5 s | 1,384 | 1.77 |
 
-RischIntegrate was faster only on rational integrands (median 0.55 s against 0.74 s),
-not on small integrands generally. Most of the remaining time is RischIntegrate's
-timeouts when it is the fallback: a time limit in RischIntegrate would halve it.
+* **Order.** RischIntegrate first only for rational integrands. It is fast there (median
+  0.014 s against SymJOSR's 0.12 s), and it gives answers by cases on parameter signs.
+  Elsewhere it is often fast on what it solves, but it fails slowly: 222 of its 257
+  timeouts were on trigonometric and hyperbolic integrands.
+* **Limits.** A 10 s limit on RischIntegrate as the fallback costs 7 problems and about
+  30% of the time. SymJOSR's limit was 10 s, which cost 22 problems; it is now 30 s.
+* **A limit bounds a whole `integrate` call.** An answer by cases on parameter signs calls
+  a backend once per case. Each call used to get the full limit, so an integral by cases
+  took 46 s under a 30 s limit; in the benchmark, 60 RischIntegrate calls ran over 35 s.
+  Now each backend has a budget for the call (`_Budget`), which all its calls share.
+* **Compilation counts toward both limits.** Of the solved calls that took over 10 s on
+  their first run, 19 (RischIntegrate) and 31 (SymJOSR) took under 10 s on a second run in
+  the same session. So a session's first integrals can time out where later ones would
+  not. `bench/compile_report.jl` lists the routes that compile most.
 
 ## Status and open questions
 

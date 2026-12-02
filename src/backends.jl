@@ -15,7 +15,7 @@
 #     with no cases, and are not verified by construction. It has a time limit.
 
 """
-    SymJIntegrate.Options(; method = :auto, timeout = 10.0, risch_timeout = nothing, check = true)
+    SymJIntegrate.Options(; method = :auto, timeout = 30.0, risch_timeout = nothing, check = true)
 
 How [`integrate`](@ref) uses its backends; each is also a keyword of `integrate`.
 
@@ -25,7 +25,8 @@ How [`integrate`](@ref) uses its backends; each is also a keyword of `integrate`
   * `:risch`, `:osr`: that backend only.
   * `:risch_osr`, `:osr_risch`: both, in that order.
   * `:shortest`: both; the answer with the smaller leaf count.
-* `timeout`: seconds for SymJOSR.
+* `timeout`: seconds for SymJOSR (30: in bench/policy.jl's replay, 10 lost 22 of 1,393
+  solved problems, a third of them to compilation in a session's first calls).
 * `risch_timeout`: seconds for RischIntegrate. `nothing` (the default): no limit when it
   is tried first (rational integrands, definite integrals, `dsolve`, `method = :risch`),
   `SymJIntegrate.RISCH_FALLBACK_TIMEOUT[]` (10 s) when it is the fallback after SymJOSR.
@@ -35,12 +36,15 @@ How [`integrate`](@ref) uses its backends; each is also a keyword of `integrate`
   As the fallback, it can run out of time before it proves there is no elementary
   antiderivative: `TimedOut` then comes in place of `NotElementary`. Pass
   `risch_timeout = Inf` for the proof.
+* Both limits bound a whole `integrate` call: the time a backend spends on all of the
+  call's parts (cases on parameter signs, pieces, the antiderivatives of an iterated
+  integral) together.
 * `check`: check SymJOSR's answers by differentiating at random points; one that fails is
   kept only if no other backend gives an answer.
 """
 Base.@kwdef struct Options
     method::Symbol = :auto
-    timeout::Float64 = 10.0
+    timeout::Float64 = 30.0
     risch_timeout::Union{Nothing,Float64} = nothing
     check::Bool = true
     # try SymJOSR after RischIntegrate proved there is no elementary antiderivative?
@@ -206,22 +210,34 @@ definite-integral code relies on), else an `ArgumentError`.
 """
 function _core(f::Sym, x::Sym; kw...)
     o = _OPTS[]
+    bud = something(_BUDGET[], _Budget())
     err = nothing                  # RischIntegrate's exception
     held = nothing                 # an unverified SymJOSR answer
     found = Any[]                  # (backend, answer) with :shortest
     for (i, b) in enumerate(_order(o, f, x))
         r = if b === :risch
+            lim = _risch_limit(o, i == 1)
+            left = isfinite(lim) ? lim - bud.risch : Inf
+            t0 = time()
             try
-                _risch(f, x, _risch_limit(o, i == 1); kw...)
+                # (its budget for this integrate call spent: out of time, without a call)
+                left > 0 || throw(_timed_out(lim))
+                _risch(f, x, left; kw...)
             catch e
                 e isa InterruptException && rethrow()
-                err = e
+                # (out of time: reported with the call's limit, not the part of it left)
+                err = isfinite(lim) && isdefined(RischIntegrate, :TimedOut) && e isa RischIntegrate.TimedOut ? _timed_out(lim) : e
                 nothing
+            finally
+                bud.risch += time() - t0
             end
         elseif err isa RischIntegrate.NotElementary && !o.after_not_elementary
             nothing
         else
-            F = _osr(f, x, o.timeout)
+            left = o.timeout - bud.osr
+            t0 = time()
+            F = left > 0 ? _osr(f, x, left) : nothing
+            bud.osr += time() - t0
             if F !== nothing && o.check && !_verified(F, f, x)
                 held === nothing && (held = F)
                 F = nothing
@@ -254,3 +270,19 @@ _isintexp(e::Sym) = e.kind == SymJ.NUMBER && SymJ.isexact(e.num) && SymJ._isint(
 # integral sign; SymJOSR's special-function answers, gamma(1/3, -x^3), defeat its limits)
 _risch_first_options(o::Options) = o.method === :auto ?
     Options(; method = :risch_osr, timeout = o.timeout, risch_timeout = o.risch_timeout, check = o.check, after_not_elementary = false) : o
+
+# The time each backend has spent in the current integrate call. The limits (timeout,
+# risch_timeout) bound a whole call, not each backend call in it: answers by cases on the
+# signs of parameters call a backend once per case, pieces once per piece, and iterated
+# integrals once per antiderivative. (Before, each call had the full limit, and an integral
+# by cases took 46 s under a 30 s limit.)
+mutable struct _Budget
+    risch::Float64
+    osr::Float64
+end
+_Budget() = _Budget(0.0, 0.0)
+# (nothing outside an integrate call: each backend call its own budget then)
+const _BUDGET = ScopedValue{Union{Nothing,_Budget}}(nothing)
+
+_timed_out(lim) = isdefined(RischIntegrate, :TimedOut) ? RischIntegrate.TimedOut(lim) :
+    ArgumentError("integrate: RischIntegrate's time ($lim s) is spent")

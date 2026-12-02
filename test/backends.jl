@@ -70,6 +70,23 @@
             # out of time in both: RischIntegrate's TimedOut, not NotElementary
             @test_throws RischIntegrate.TimedOut integrate(f, x; method = :osr_risch, timeout = 0, risch_timeout = 0)
         end
+        # the limits bound a whole integrate call: a backend whose budget for the call is
+        # spent (by earlier cases, pieces or antiderivatives) is not called again
+        let J = SymJIntegrate, spent(r, o) = J._Budget(r, o)
+            J.with(J._OPTS => J.Options(method = :risch, risch_timeout = 5.0), J._BUDGET => spent(5.0, 0.0)) do
+                @test_throws (J._risch_has_timeout() ? RischIntegrate.TimedOut : ArgumentError) J._core(x^2, x)
+            end
+            J.with(J._OPTS => J.Options(method = :osr, timeout = 5.0), J._BUDGET => spent(0.0, 5.0)) do
+                @test_throws ArgumentError J._core(x^2, x)
+            end
+            J.with(J._OPTS => J.Options(method = :osr, timeout = 5.0), J._BUDGET => spent(0.0, 1.0)) do
+                @test isequal(J._core(x^2, x), x^3 / 3)        # time left
+            end
+            # without a limit, no budget is checked
+            J.with(J._OPTS => J.Options(method = :risch), J._BUDGET => spent(1e6, 0.0)) do
+                @test isequal(J._core(x^2, x), x^3 / 3)
+            end
+        end
         # nothing from either: RischIntegrate's exception. Without a limit its proof,
         # NotElementary; with the default limit on it as the fallback (10 s, compilation
         # included) it may run out of time first, on a slow machine: TimedOut

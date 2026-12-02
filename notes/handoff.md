@@ -54,11 +54,14 @@ double integral over the disc runs again (49 s, was 15 min).
    `broken = osr_first`. The README lists two candidate remedies: check SymJOSR's answers
    at points of both signs, or try RischIntegrate first when the integrand has `abs` or
    parameters.
-3. **Re-tune `:auto` with the limits.** `bench/policy.jl` replays SymJOSR's recorded
-   comparison; it simulated a 10 s RischIntegrate limit (1,344 of 1,350 solved, 2.11 h
-   against 3.76 h). A fresh run on current SymJOSR and RischIntegrate would show whether
-   the rational-first rule and the 10 s default still hold. SymJOSR now solves problems
-   it didn't in the recorded run.
+3. **Precompile workloads** (`notes/compile-flags.md`): compilation counts toward the time
+   limits, so a session's first integrals can time out where later ones would not. The
+   note lists the routes that compile most. They are spread across many families of
+   integrands, and could go in RischIntegrate's workload (on `Expr`) or this package's
+   (on `Sym`). SymJOSR has no workload; one would need the rules at precompile time.
+   (`:auto` was re-tuned on 2026-12-02, see the README: the same order, SymJOSR's limit
+   10 → 30 s, and the limits now bound a whole `integrate` call. Re-run
+   `bench/driver.py` after large changes in either backend.)
 4. **Removing SymJ's extension.** When `SymJRischIntegrateExt` leaves SymJ, delete
    `_SYMJ_RISCH_EXT` and the guards on it (`src/SymJIntegrate.jl`,
    `src/specialfunctions.jl`). SymJ's own tests that integrate would then need
