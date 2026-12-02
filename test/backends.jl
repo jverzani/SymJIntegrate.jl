@@ -22,8 +22,19 @@
         # each backend alone
         @test isequal(integrate(x^2, x; method = :risch), x^3 / 3) && B() === :risch
         @test isequal(integrate(x^2, x; method = :osr), x^3 / 3) && B() === :osr
-        # :auto: by the classification
-        F = integrate(x * sin(x), x)
+        # :auto: by the classification. Not rational: a quick try of RischIntegrate, SymJOSR,
+        # RischIntegrate again; risch_quick = 0: SymJOSR first, as before
+        O, J = SymJIntegrate.Options, SymJIntegrate
+        if J._risch_has_timeout()
+            @test J._order(O(), x * sin(x), x) == (:risch_quick, :osr, :risch)
+        end
+        @test J._order(O(risch_quick = 0.0), x * sin(x), x) == (:osr, :risch)
+        @test J._order(O(), 1 / (x^3 + 1), x) == (:risch, :osr)
+        F = integrate(x * sin(x), x)                     # (the quick try, or SymJOSR if it compiles)
+        @test B() in (:risch_quick, :osr) && deriv_ok(F, x * sin(x))
+        F = integrate(x * sin(x), x; risch_quick = 0)
+        @test B() === :osr && deriv_ok(F, x * sin(x))
+        F = integrate(x * sin(x), x; risch_quick = 1e-9)  # (out of time at once: SymJOSR)
         @test B() === :osr && deriv_ok(F, x * sin(x))
         F = integrate(1 / (x^3 + 1), x)
         @test B() === :risch && deriv_ok(F, 1 / (x^3 + 1))
@@ -53,7 +64,7 @@
         for f in (log(sin(x)) / (sin(x) + 1), 1 / sqrt(csc(x)^2 - 1))
             @test SymJIntegrate._osr(f, x, 0.0) === nothing
             F = integrate(f, x; timeout = 0, risch_timeout = Inf)   # (no limit: CI runners compile slowly)
-            @test B() === :risch && deriv_ok(F, f; at = 0.4)
+            @test B() in (:risch, :risch_quick) && deriv_ok(F, f; at = 0.4)
         end
         # RischIntegrate's time limit (RischIntegrate #223), when it has one: none when it
         # goes first, RISCH_FALLBACK_TIMEOUT[] after SymJOSR, risch_timeout to set it

@@ -15,13 +15,15 @@
 #     with no cases, and are not verified by construction. It has a time limit.
 
 """
-    SymJIntegrate.Options(; method = :auto, timeout = 30.0, risch_timeout = nothing, check = true)
+    SymJIntegrate.Options(; method = :auto, timeout = 30.0, risch_timeout = nothing, risch_quick = 0.5, check = true)
 
 How [`integrate`](@ref) uses its backends; each is also a keyword of `integrate`.
 
 * `method`:
-  * `:auto` (the default): RischIntegrate first for the integrands it handles well and
-    fast (see [`risch_first`](@ref)), SymJOSR first otherwise, the other as a fallback.
+  * `:auto` (the default): RischIntegrate first, with no limit, for rational integrands
+    (see [`risch_first`](@ref)), SymJOSR as the fallback. Otherwise a quick try of
+    RischIntegrate (`risch_quick` seconds), then SymJOSR, then RischIntegrate again (its
+    fallback limit) if the quick try ran out of time.
   * `:risch`, `:osr`: that backend only.
   * `:risch_osr`, `:osr_risch`: both, in that order.
   * `:shortest`: both; the answer with the smaller leaf count.
@@ -36,6 +38,11 @@ How [`integrate`](@ref) uses its backends; each is also a keyword of `integrate`
   As the fallback, it can run out of time before it proves there is no elementary
   antiderivative: `TimedOut` then comes in place of `NotElementary`. Pass
   `risch_timeout = Inf` for the proof.
+* `risch_quick`: seconds of `:auto`'s first try of RischIntegrate on an integrand that is
+  not rational (0.5; 0: SymJOSR first, as before 2026-12). RischIntegrate is much faster
+  than SymJOSR on what it solves quickly (the Apostol problems: 1.2 s against 4.9 s for
+  175), and its slow failures are cut short. Its answers are longer on trigonometric
+  integrands; `method = :osr_risch` prefers SymJOSR's. Counted in RischIntegrate's budget.
 * Both limits bound a whole `integrate` call: the time a backend spends on all of the
   call's parts (cases on parameter signs, pieces, the antiderivatives of an iterated
   integral) together.
@@ -46,6 +53,7 @@ Base.@kwdef struct Options
     method::Symbol = :auto
     timeout::Float64 = 30.0
     risch_timeout::Union{Nothing,Float64} = nothing
+    risch_quick::Float64 = 0.5
     check::Bool = true
     # try SymJOSR after RischIntegrate proved there is no elementary antiderivative?
     after_not_elementary::Bool = true
@@ -56,12 +64,13 @@ const _OPTS = ScopedValue(Options())
 
 # the options of an outer call, with those given here changed (nested integrate calls in
 # glue.jl, which pass no options, keep the outer call's)
-function _options(; method = nothing, timeout = nothing, risch_timeout = nothing, check = nothing)
+function _options(; method = nothing, timeout = nothing, risch_timeout = nothing, risch_quick = nothing, check = nothing)
     o = _OPTS[]
     m = something(method, o.method)
     m in METHODS || throw(ArgumentError("integrate: method = :$m is not one of $(join(METHODS, ", "))"))
     rt = risch_timeout === nothing ? o.risch_timeout : Float64(risch_timeout)
     Options(; method = m, timeout = Float64(something(timeout, o.timeout)), risch_timeout = rt,
+            risch_quick = Float64(something(risch_quick, o.risch_quick)),
             check = something(check, o.check), after_not_elementary = o.after_not_elementary)
 end
 
@@ -170,8 +179,9 @@ end
 """
     risch_first(f, x) -> Bool
 
-Whether `method = :auto` tries RischIntegrate before SymJOSR for the integrand `f`: when
-`f` is a rational function of `x` (its parameters anything free of `x`). There
+Whether `method = :auto` tries RischIntegrate before SymJOSR, with no limit, for the
+integrand `f`: when `f` is a rational function of `x` (its parameters anything free of
+`x`). (Other integrands get a quick try of RischIntegrate first: `risch_quick`.) There
 RischIntegrate's algorithm is complete, slightly faster than SymJOSR, its answers are as
 short, and it gives answers by cases on the signs of parameters (atan or log), as SymJ's
 integration over ℝ wants. Otherwise SymJOSR goes first: it covers more, is faster, and
@@ -190,7 +200,11 @@ function _order(o::Options, f::Sym, x::Sym)
     m === :risch_osr && return (:risch, :osr)
     m === :osr_risch && return (:osr, :risch)
     m === :shortest && return (:risch, :osr)
-    risch_first(f, x) ? (:risch, :osr) : (:osr, :risch)
+    risch_first(f, x) && return (:risch, :osr)
+    # (a quick first try of RischIntegrate, then SymJOSR, then RischIntegrate again if the
+    # quick try ran out of time; with a RischIntegrate that takes a time limit)
+    o.risch_quick > 0 && _risch_has_timeout() && return (:risch_quick, :osr, :risch)
+    (:osr, :risch)
 end
 
 # ---- the combination ---------------------------------------------------------------
@@ -214,10 +228,20 @@ function _core(f::Sym, x::Sym; kw...)
     err = nothing                  # RischIntegrate's exception
     held = nothing                 # an unverified SymJOSR answer
     found = Any[]                  # (backend, answer) with :shortest
+    quick = false                  # a quick try of RischIntegrate made
     for (i, b) in enumerate(_order(o, f, x))
-        r = if b === :risch
-            lim = _risch_limit(o, i == 1)
-            left = isfinite(lim) ? lim - bud.risch : Inf
+        r = if b === :risch && quick && !_istimedout(err)
+            nothing                # (the quick try ended otherwise: a proof, or a refusal)
+        elseif b === :risch || b === :risch_quick
+            if b === :risch_quick
+                quick = true
+                rl = _risch_limit(o, false)
+                lim = min(o.risch_quick, isfinite(rl) ? rl : Inf)
+                left = min(o.risch_quick, isfinite(rl) ? rl - bud.risch : Inf)
+            else
+                lim = _risch_limit(o, i == 1)
+                left = isfinite(lim) ? lim - bud.risch : Inf
+            end
             t0 = time()
             try
                 # (its budget for this integrate call spent: out of time, without a call)
@@ -269,7 +293,8 @@ _isintexp(e::Sym) = e.kind == SymJ.NUMBER && SymJ.isexact(e.num) && SymJ._isint(
 # integral then has its own ways: an unevaluated integral, differentiation under the
 # integral sign; SymJOSR's special-function answers, gamma(1/3, -x^3), defeat its limits)
 _risch_first_options(o::Options) = o.method === :auto ?
-    Options(; method = :risch_osr, timeout = o.timeout, risch_timeout = o.risch_timeout, check = o.check, after_not_elementary = false) : o
+    Options(; method = :risch_osr, timeout = o.timeout, risch_timeout = o.risch_timeout, risch_quick = o.risch_quick,
+            check = o.check, after_not_elementary = false) : o
 
 # The time each backend has spent in the current integrate call. The limits (timeout,
 # risch_timeout) bound a whole call, not each backend call in it: answers by cases on the
@@ -283,6 +308,8 @@ end
 _Budget() = _Budget(0.0, 0.0)
 # (nothing outside an integrate call: each backend call its own budget then)
 const _BUDGET = ScopedValue{Union{Nothing,_Budget}}(nothing)
+
+_istimedout(e) = isdefined(RischIntegrate, :TimedOut) && e isa RischIntegrate.TimedOut
 
 _timed_out(lim) = isdefined(RischIntegrate, :TimedOut) ? RischIntegrate.TimedOut(lim) :
     ArgumentError("integrate: RischIntegrate's time ($lim s) is spent")

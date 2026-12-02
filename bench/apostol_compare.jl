@@ -7,10 +7,12 @@
 # SymJ's extension too):
 #   ext       RischIntegrate.integrate(f, x): SymJ + RischIntegrate, the old extension
 #   auto      SymJIntegrate.integrate(f, x): the default, method = :auto
+#   auto_old  the same with risch_quick = 0: :auto before 2026-12 (SymJOSR first on what is
+#             not rational)
 #   risch     SymJIntegrate.integrate(f, x; method = :risch): the extension's algorithm
 #             through this package's glue code (glue overhead, apart from the backends)
 # The order of the configurations rotates from problem to problem, so each runs first,
-# second and third equally often: machine load, and the compilation of the code they share,
+# second, third and fourth equally often: machine load, and the compilation of the code they share,
 # fall on each alike. Two passes: the first in a fresh session (compilation included; the
 # loading of SymJOSR's rules, once per session, is timed apart), the second the same again.
 # Answers are checked numerically (SymJOSR's _verify; an answer by cases: every branch).
@@ -30,6 +32,7 @@ io = out === nothing ? stdout : open(out, "w")
 const CONFIGS = [
     "ext" => (f, v) -> RI.integrate(f, v),
     "auto" => (f, v) -> SymJIntegrate.integrate(f, v),
+    "auto_old" => (f, v) -> SymJIntegrate.integrate(f, v; risch_quick = 0),
     "risch" => (f, v) -> SymJIntegrate.integrate(f, v; method = :risch),
 ]
 
@@ -73,7 +76,7 @@ for pass in 1:2
                 lpad(round(1000med([r.t for r in rs]), digits = 1), 11))
     end
     # paired: auto against ext, problem by problem
-    for other in ("auto", "risch")
+    for other in ("auto", "auto_old", "risch")
         ts = [(only(filter(r -> r.pass == pass && r.i == i && r.config == "ext", rows)).t,
                only(filter(r -> r.pass == pass && r.i == i && r.config == other, rows)).t) for i in eachindex(APOSTOL)]
         ratio = med([b / a for (a, b) in ts if a > 0])
@@ -83,7 +86,7 @@ for pass in 1:2
 end
 # coverage differences (pass 2)
 st(i, name) = only(filter(r -> r.pass == 2 && r.i == i && r.config == name, rows)).st
-for (a, b) in (("ext", "auto"), ("auto", "ext"), ("ext", "risch"), ("risch", "ext"))
+for other in ("auto", "auto_old", "risch"), (a, b) in (("ext", other), (other, "ext"))
     is = [i for i in eachindex(APOSTOL) if st(i, a) === :verified && st(i, b) !== :verified]
     isempty(is) && continue
     println("\nverified by $a, not by $b: ", length(is))
