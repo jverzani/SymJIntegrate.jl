@@ -51,3 +51,18 @@ integrate(sin(x^2 + a^2), (a, -sqrt(1 - x^2), sqrt(1 - x^2)), (x, -1, 1); method
 
 A bisect over the 75 commits between v1.5.1 and 6b63a22, with these three calls, should
 find the commits.
+
+## Status, 2026-12-02 (RischIntegrate main after #224 and #225)
+
+| | Now |
+|---|---|
+| ∫₀^π x sin x/(1 + cos² x) dx | **2.4674011002723377**: the right value (π²/4), but a float, not `π^2/4` as in 1.5.1 |
+| `dsolve(x² y y″ ~ (y - x y′)², y)` | `C2*x*exp(C1/x)`: fixed |
+| ∫∫ sin(x² + a²) over the unit disc | `RischNotImplemented` in 49 s (24 s in 1.5.1; 935 s before #225): fixed |
+
+One open item remains: the definite integral is now inexact. #224 made step PX's
+antiderivative continuous (Li(r/θ) for roots |r| < 1). The value at the ends of (0, π)
+probably isn't found exactly any more, so SymJ's definite-integral code falls back to a
+number. The value is the same with `method = :risch` and `:auto`, since definite
+integrals try RischIntegrate first. In SymJIntegrate's tests the exact check is
+`@test_broken` ("missing cases (SymPy review, round 11)"), and a numeric check passes.

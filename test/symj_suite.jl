@@ -431,8 +431,7 @@
         # coordinates (compared by value: forms differ between Julia versions)
         let r = D(x^2 * y(x) * y''(x) ~ (y(x) - x * y'(x))^2, y(x))
             @test r.lhs == y(x)
-            # (broken: a regression on RischIntegrate main since 1.5.1, notes/risch-handoff-main-regressions.md)
-            @test_broken iszero(simplify(r.rhs - C2 * x * exp(C1 / x)))
+            @test iszero(simplify(r.rhs - C2 * x * exp(C1 / x)))
         end
         let r = D(y(x) * y''(x) ~ y'(x)^2 + y(x) * y'(x) / x, y(x))
             @test r.lhs == y(x)
@@ -728,8 +727,12 @@
     @testset "missing cases (SymPy review, round 11)" begin
         @syms n
         # x q(x) with q symmetric about the middle; log sin over [0, π/2] (#16396, #16084)
-        # (broken: -π²/4 on RischIntegrate main since 1.5.1, notes/risch-handoff-main-regressions.md)
-        @test_broken integrate(x * sin(x) / (1 + cos(x)^2), (x, 0, PI)) == PI^2 / 4
+        # (exact value broken: a float since RischIntegrate #224, which fixed the sign; see
+        # notes/risch-handoff-main-regressions.md)
+        let v = integrate(x * sin(x) / (1 + cos(x)^2), (x, 0, PI))
+            @test N(v) ≈ π^2 / 4
+            @test_broken v == PI^2 / 4
+        end
         @test N(integrate(log(sin(x)), (x, 0, PI / 2))) ≈ -pi * log(2) / 2
         # xⁿ e^(-x) log x with no assumption: Cases, divergence in its own case (#15432)
         @test integrate(x^n * exp(-x) * log(x), (x, 0, Inf)) isa SymJ.Cases
@@ -1067,7 +1070,5 @@
         # S and C rebuilt by name in RischIntegrate's terms (a MethodError from the numeric
         # function: ∫∫ sin(x² + y²) over the disc; SymPy #12645)
         @test nameof(operation(S(x))) === :fresnels
-        # (skipped for now: RischIntegrate main since 1.5.1 takes ~15 min to refuse it, 24 s in
-        # 1.5.1; see notes/risch-handoff-main-regressions.md)
-        @test_skip @test_throws RischIntegrate.RischNotImplemented integrate(sin(x^2 + a^2), (a, -sqrt(1 - x^2), sqrt(1 - x^2)), (x, -1, 1))
+        @test_throws RischIntegrate.RischNotImplemented integrate(sin(x^2 + a^2), (a, -sqrt(1 - x^2), sqrt(1 - x^2)), (x, -1, 1))
     end
