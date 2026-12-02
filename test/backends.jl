@@ -32,6 +32,18 @@
         @test J._order(O(), 1 / (x^3 + 1), x) == (:risch, :osr)
         F = integrate(x * sin(x), x)                     # (the quick try, or SymJOSR if it compiles)
         @test B() in (:risch_quick, :osr) && deriv_ok(F, x * sin(x))
+        # the quick try's answer is taken only when plain: one expression, no i unless the
+        # integrand has one; an answer by cases from it: redone with SymJOSR first
+        @test J._plain(x^2, x) && !J._plain(nothing, x)
+        @test !J._plain(SymJ.IM * x, x) && J._plain(SymJ.IM * x, SymJ.IM * x)
+        if J._risch_has_timeout()
+            # cases on the sign of a from RischIntegrate alone; with :auto, SymJOSR's generic answer
+            @syms a
+            g = exp(x) / (exp(2x) + a)
+            @test integrate(g, x; method = :risch, risch_timeout = Inf) isa SymJ.Cases
+            G = integrate(g, x; risch_quick = 10.0)
+            @test G isa Sym && B() === :osr
+        end
         F = integrate(x * sin(x), x; risch_quick = 0)
         @test B() === :osr && deriv_ok(F, x * sin(x))
         F = integrate(x * sin(x), x; risch_quick = 1e-9)  # (out of time at once: SymJOSR)

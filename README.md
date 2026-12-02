@@ -32,8 +32,14 @@ integrals by limits, principal values, residues and the like) is the glue code m
 SymJ's `SymJRischIntegrateExt` (`src/glue.jl`). Where it needs the antiderivative of a plain
 integrand it calls `_core` (`src/backends.jl`), which tries the backends in turn:
 
-* `method = :auto` (default): RischIntegrate first when the integrand is rational in `x`,
-  SymJOSR first otherwise; the other as the fallback.
+* `method = :auto` (default): RischIntegrate first, with no limit, when the integrand is
+  rational in `x`, then SymJOSR. Otherwise a quick try of RischIntegrate
+  (`risch_quick = 0.5` seconds), then SymJOSR, then RischIntegrate again if the quick try
+  ran out of time or its answer wasn't taken. The quick try's answer is taken only when
+  it's plain: one expression, with no root sums and no `i` unless the integrand has one.
+  When the whole call's answer still comes by cases from the quick try, it is redone with
+  SymJOSR first (cases that come to one answer are merged before this check). Either way,
+  SymJOSR's generic, checked answer is preferred to those. `risch_quick = 0` gives SymJOSR first.
 * Definite integrals and `dsolve` (through `SymJ._INTEGRATOR`) with `:auto`: RischIntegrate
   first for every integrand, and SymJOSR only when RischIntegrate fails without proving
   `NotElementary`. Their limits at the ends and checks for jumps want real, continuous
@@ -77,6 +83,25 @@ under other policies and limits:
   their first run, 19 (RischIntegrate) and 31 (SymJOSR) took under 10 s on a second run in
   the same session. So a session's first integrals can time out where later ones would
   not. `bench/compile_report.jl` lists the routes that compile most.
+
+### The quick try (2026-12-02)
+
+On easy integrals RischIntegrate is much faster than SymJOSR, so the quick try makes them
+as fast as with SymJ's old RischIntegrate extension. On harder ones it costs a little time.
+In both runs the configurations alternated per problem in one session
+(`bench/apostol_compare.jl`; `bench/worker.jl` with `BENCH_CONFIGS=AUTO,AUTO0`, compared by
+`bench/compare_configs.jl`):
+
+| | Apostol (175), compiled | RUBI sample (1,693): verified | hours | median s |
+|:--|--:|--:|--:|--:|
+| SymJ + RischIntegrate (old extension) | 1.8 s, 175 verified | | | |
+| `:auto`, quick try (default) | 2.0 s, 175 verified | 1,370 | 2.92 | 1.23 |
+| `:auto`, `risch_quick = 0` | 6.3 s, 175 verified | 1,370 | 2.87 | 0.87 |
+
+On the RUBI sample, answers are 3% larger in all where both solve, and the same size on
+1,159 of 1,366. Without the plain-answer gate, the quick try lost 47 checked answers
+(1,335 against 1,382): it returned RischIntegrate's answers by cases, root sums and
+complex forms in place of SymJOSR's checked ones.
 
 ## Status and open questions
 

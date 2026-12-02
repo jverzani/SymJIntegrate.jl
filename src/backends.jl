@@ -23,7 +23,9 @@ How [`integrate`](@ref) uses its backends; each is also a keyword of `integrate`
   * `:auto` (the default): RischIntegrate first, with no limit, for rational integrands
     (see [`risch_first`](@ref)), SymJOSR as the fallback. Otherwise a quick try of
     RischIntegrate (`risch_quick` seconds), then SymJOSR, then RischIntegrate again (its
-    fallback limit) if the quick try ran out of time.
+    fallback limit) if the quick try ran out of time or its answer wasn't taken: only a
+    plain answer is (see `_plain`), not one with root sums, or complex; and when the call's
+    answer comes by cases from it, the call is redone with SymJOSR first.
   * `:risch`, `:osr`: that backend only.
   * `:risch_osr`, `:osr_risch`: both, in that order.
   * `:shortest`: both; the answer with the smaller leaf count.
@@ -41,8 +43,8 @@ How [`integrate`](@ref) uses its backends; each is also a keyword of `integrate`
 * `risch_quick`: seconds of `:auto`'s first try of RischIntegrate on an integrand that is
   not rational (0.5; 0: SymJOSR first, as before 2026-12). RischIntegrate is much faster
   than SymJOSR on what it solves quickly (the Apostol problems: 1.2 s against 4.9 s for
-  175), and its slow failures are cut short. Its answers are longer on trigonometric
-  integrands; `method = :osr_risch` prefers SymJOSR's. Counted in RischIntegrate's budget.
+  175), and its slow failures are cut short. On the RUBI sample: the same coverage, 2%
+  more time, 3% larger answers (README). Counted in RischIntegrate's budget.
 * Both limits bound a whole `integrate` call: the time a backend spends on all of the
   call's parts (cases on parameter signs, pieces, the antiderivatives of an iterated
   integral) together.
@@ -229,8 +231,9 @@ function _core(f::Sym, x::Sym; kw...)
     held = nothing                 # an unverified SymJOSR answer
     found = Any[]                  # (backend, answer) with :shortest
     quick = false                  # a quick try of RischIntegrate made
+    gated = false                  # its answer not taken (not plain: see _plain)
     for (i, b) in enumerate(_order(o, f, x))
-        r = if b === :risch && quick && !_istimedout(err)
+        r = if b === :risch && quick && !(gated || _istimedout(err))
             nothing                # (the quick try ended otherwise: a proof, or a refusal)
         elseif b === :risch || b === :risch_quick
             if b === :risch_quick
@@ -246,7 +249,12 @@ function _core(f::Sym, x::Sym; kw...)
             try
                 # (its budget for this integrate call spent: out of time, without a call)
                 left > 0 || throw(_timed_out(lim))
-                _risch(f, x, left; kw...)
+                if b === :risch_quick
+                    F = _risch(f, x, left; kw...)
+                    _plain(F, f) ? (bud.quick = true; F) : (gated = true; nothing)
+                else
+                    _risch(f, x, left; kw...)
+                end
             catch e
                 e isa InterruptException && rethrow()
                 # (out of time: reported with the call's limit, not the part of it left)
@@ -304,10 +312,19 @@ _risch_first_options(o::Options) = o.method === :auto ?
 mutable struct _Budget
     risch::Float64
     osr::Float64
+    quick::Bool          # an answer of :auto's quick try of RischIntegrate taken
 end
-_Budget() = _Budget(0.0, 0.0)
+_Budget(r = 0.0, o = 0.0) = _Budget(r, o, false)
 # (nothing outside an integrate call: each backend call its own budget then)
 const _BUDGET = ScopedValue{Union{Nothing,_Budget}}(nothing)
+
+# Is the quick try's answer F to f taken: a single expression (no root sums), with no i
+# unless f has one? Otherwise SymJOSR's answer is preferred: generic, real, checked. (An
+# answer by cases is caught after the whole call, where cases that come to one answer are
+# merged: integrate redoes a call with SymJOSR first when the quick try gave cases. In the
+# 2026-12-02 benchmark, the quick try's answers by cases, root sums and complex forms lost
+# 47 checked answers of 1,382.)
+_plain(F, f::Sym) = F isa Sym && (!SymJ._has_imag_unit(F) || SymJ._has_imag_unit(f))
 
 _istimedout(e) = isdefined(RischIntegrate, :TimedOut) && e isa RischIntegrate.TimedOut
 

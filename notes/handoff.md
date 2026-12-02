@@ -60,9 +60,15 @@ double integral over the disc runs again (49 s, was 15 min).
    integrands, and could go in RischIntegrate's workload (on `Expr`) or this package's
    (on `Sym`). SymJOSR has no workload; one would need the rules at precompile time.
    (`:auto` was re-tuned on 2026-12-02, see the README: the same order, SymJOSR's limit
-   10 → 30 s, and the limits now bound a whole `integrate` call. Re-run
+   10 → 30 s, and the limits now bound a whole `integrate` call. Then a quick try of
+   RischIntegrate first on non-rational integrands was added: compilation in a fresh
+   session often uses up its 0.5 s, so a workload would make it work from the first call. Re-run
    `bench/driver.py` after large changes in either backend.)
-4. **Removing SymJ's extension.** When `SymJRischIntegrateExt` leaves SymJ, delete
+4. **Removing SymJ's extension.** The user's goal. `bench/apostol_compare.jl` checks it: on
+   the 175 Apostol problems SymJIntegrate verifies all, with `:auto` as fast as the
+   extension (2.0 s against 1.8 s compiled) since the quick try of RischIntegrate
+   (`risch_quick`, 2026-12-02; the user chose faster easy problems over a little time on
+   hard ones: README, "The quick try"). When `SymJRischIntegrateExt` leaves SymJ, delete
    `_SYMJ_RISCH_EXT` and the guards on it (`src/SymJIntegrate.jl`,
    `src/specialfunctions.jl`). SymJ's own tests that integrate would then need
    SymJIntegrate as a test dependency.

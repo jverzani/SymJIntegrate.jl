@@ -76,8 +76,18 @@ when there is provably no elementary antiderivative.
 function integrate(args...; method = nothing, timeout = nothing, risch_timeout = nothing, risch_quick = nothing,
                    check = nothing, kw...)
     o = _options(; method, timeout, risch_timeout, risch_quick, check)
+    a = _sym_first(args)
     # (a budget of time per call, shared by the calls inside it; see _Budget)
-    with(() -> _integrate(_sym_first(args)...; kw...), _OPTS => o, _BUDGET => _Budget())
+    b = _Budget()
+    r = with(() -> _integrate(a...; kw...), _OPTS => o, _BUDGET => b)
+    # an answer by cases from :auto's quick try of RischIntegrate: SymJOSR first instead,
+    # for its generic answer (see _plain); in the same budget
+    if r isa SymJ.Cases && b.quick && o.method === :auto
+        o0 = Options(; method = o.method, timeout = o.timeout, risch_timeout = o.risch_timeout, risch_quick = 0.0,
+                     check = o.check, after_not_elementary = o.after_not_elementary)
+        r = with(() -> _integrate(a...; kw...), _OPTS => o0, _BUDGET => b)
+    end
+    r
 end
 
 _sym_first(args) = isempty(args) || !(args[1] isa Number) ? args : (Sym(args[1]), args[2:end]...)
