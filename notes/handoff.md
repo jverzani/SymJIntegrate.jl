@@ -23,32 +23,25 @@ for the design: how the backends are combined, and why.
   - `risch-handoff-main-regressions.md`: **open**. RischIntegrate main since 1.5.1 has 3
     regressions; the RischIntegrate side is looking into them.
 
-## Test status (local, Julia 1.13.4, 2026-12-02)
+## Test status (local, Julia 1.13.4, 2026-12-03)
 
-With RischIntegrate main after #224 and #225, SymJOSR main and SymJ main:
+With RischIntegrate main at 5dbf65f (after #226), SymJOSR main and SymJ main:
 
 | | Result |
 |---|---|
-| `test/backends.jl` | 34 of 34 |
-| SymJ's suite, `:risch` | 505, 1 broken, 5.6 min |
-| SymJ's suite, `:auto` | 503, 3 broken, 3.5 min |
+| `test/backends.jl` | 47 of 47 |
+| SymJ's suite, `:risch` | 505, 2 broken |
+| SymJ's suite, `:auto` | 505, 2 broken |
 
-The broken tests:
-
-- **Both modes:** "missing cases (SymPy review, round 11)",
-  `integrate(x * sin(x) / (1 + cos(x)^2), (x, 0, PI))` is a float equal to π²/4, not
-  `PI^2 / 4`. That's inexact since RischIntegrate #224, which fixed its sign. The numeric
-  check passes, the exact one is `@test_broken`. See
-  `notes/risch-handoff-main-regressions.md`, status section.
-- **`:auto` only:** the 2 over-ℝ tests (below).
-
-RischIntegrate's other two regressions are fixed: the dsolve test passes again, and the
-double integral over the disc runs again (49 s, was 15 min).
+The 2 broken tests are SymJOSR's over-ℂ form of ∫ log|x² − y²| dx, tested explicitly
+with `method = :osr` (below). RischIntegrate's three regressions since 1.5.1 are all
+fixed (`notes/risch-handoff-main-regressions.md`).
 
 ## Open questions and next steps, in rough order
 
-1. **The inexact definite integral** (RischIntegrate #224): when RischIntegrate has a fix,
-   the `@test_broken` reports an "Unexpected Pass"; change it back to `@test`.
+1. **Tag RischIntegrate** (the user plans to, before removing SymJ's extension), after
+   adding the precompile entries in `notes/risch-handoff-precompile.md`. Then move
+   RischIntegrate back to the registry in `[sources]`, with compat for the new release.
 2. **Over ℝ or over ℂ** (the user's decision, deferred). SymJOSR's indefinite answers can
    be real on only part of the line: `∫ log|x² - y²| dx` is an atanh form, 2 tests marked
    `broken = osr_first`. The README lists two candidate remedies: check SymJOSR's answers
@@ -60,9 +53,15 @@ double integral over the disc runs again (49 s, was 15 min).
    integrands, and could go in RischIntegrate's workload (on `Expr`) or this package's
    (on `Sym`). SymJOSR has no workload; one would need the rules at precompile time.
    (`:auto` was re-tuned on 2026-12-02, see the README: the same order, SymJOSR's limit
-   10 → 30 s, and the limits now bound a whole `integrate` call. Re-run
+   10 → 30 s, and the limits now bound a whole `integrate` call. Then a quick try of
+   RischIntegrate first on non-rational integrands was added: compilation in a fresh
+   session often uses up its 0.5 s, so a workload would make it work from the first call. Re-run
    `bench/driver.py` after large changes in either backend.)
-4. **Removing SymJ's extension.** When `SymJRischIntegrateExt` leaves SymJ, delete
+4. **Removing SymJ's extension.** The user's goal. `bench/apostol_compare.jl` checks it: on
+   the 175 Apostol problems SymJIntegrate verifies all, with `:auto` as fast as the
+   extension (2.0 s against 1.8 s compiled) since the quick try of RischIntegrate
+   (`risch_quick`, 2026-12-02; the user chose faster easy problems over a little time on
+   hard ones: README, "The quick try"). When `SymJRischIntegrateExt` leaves SymJ, delete
    `_SYMJ_RISCH_EXT` and the guards on it (`src/SymJIntegrate.jl`,
    `src/specialfunctions.jl`). SymJ's own tests that integrate would then need
    SymJIntegrate as a test dependency.

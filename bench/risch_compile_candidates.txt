@@ -1,0 +1,160 @@
+# RUBI test integrands whose first RischIntegrate call paid ≥ 2 s of compilation in the 2026-12-02 benchmark
+# (bench/results-2026-12-02.tsv.gz, RISCH rows: first run minus second run), as Julia source in x
+sin(x)/sqrt(x + 1)
+log(x + sqrt(x + 1))/(x^2 + 1)
+tan(x)*sqrt(tan(x)^4 + 1)
+1/(3*cos(x) + 4*sin(x) + 6)
+(b*x + a)^m*(d*x + c)^(-m - 2)*(f*x + e)*(h*x + g)
+(B*x + A)*(b*x + a)^2/(sqrt(d*x + c)*sqrt(f*x + e)*sqrt(h*x + g))
+(C*b^2*x^2 + B*b^2*x + B*a*b - C*a^2)/((b*x + a)^(5/2)*sqrt(d*x + c)*sqrt(f*x + e)*sqrt(h*x + g))
+(B*x^n + A)*(b*x^n + a)^p*(e*x)^m/(d*x^n + c)
+log(a/(b*x + a))*log(c*x/(b*x + a))^2/((b*x + a)*x)
+(-3*sin(d*x + c) + 4)^n
+sin(c*x^2 - b*x - a)^2*x^2
+(a + a*sin(f*x + e))^3/(c + d*sin(f*x + e))^3
+cot(d*x + c)^4/(a + b*sin(d*x + c)^2)
+(b + c + cos(x))/(a - b*sin(x))
+csc(x)/(a + b*sin(x) + c*sin(x)^2)
+cos(b*x^n + a)^2
+(A + B*cos(d*x + c))*(a + a*cos(d*x + c))^(5/2)*sec(d*x + c)^(7/2)
+(A + B*cos(e*x + d) + C*sin(e*x + d))/(a + b*cos(e*x + d))^2
+1/(a + b*tan(d*x + c)^2)
+(A + B*cot(d*x + c))/(a + b*cot(d*x + c))^2
+sqrt(a + b*cot(x)^2)
+(b*csc(f*x + e))^n/(c*sqrt(c*sec(f*x + e))*sec(f*x + e))
+(a + a*sec(f*x + e))^2*(c - c*sec(f*x + e))*(g*sec(f*x + e))^p
+cot(x)^7/(a + b*csc(x))
+cos(d*x + c)^3/(a*cos(d*x + c) + b*sin(d*x + c))^4
+cos(b*x + a)*sin(b*x + a)^3/(d*x + c)^2
+x/(a + b*cos(d*x + c)^2)^2
+1/(asin(a*x)^(5/2)*x)
+(-c^2*d*x^2 + d)^3*(a + asin(c*x)*b)/x^2
+1/((a + acos(c*x)*b)*x)
+(a^2*c*x^2 + c)/atan(a*x)^3
+(d*x + c)^m/(a + a*coth(f*x + e))^3
+1/(coth(x)^3 + 1)
+cosh(d*x + c)/((a + b*csch(d*x + c))*(f*x + e))
+(a + asinh(c*x)*b)^2/((c^2*d*x^2 + d)^(5/2)*x^3)
+acosh(a*x)/(sqrt(-a^2*x^2 + 1)*x^3)
+(a + atanh(c*sqrt(x))*b)/((-c^2*x + 1)*x^4)
+(a + asech(c*x)*b)^3*x^3
+fresnels((a + b*log(c*x^n))*d)*x^2
+expint(1, b*x)/x
+li(2, a*x^q)/(d^2*sqrt(d*x)*x^2)
+(c*lambertw(a/x))^p*x
+c^4*sqrt(c*lambertw(a*x^n))*lambertw(a*x^n)^4*x^(-2*n - 1)
+1/x + (1/x + 1)/(x + log(x))^(3/2)
+sqrt(-cos(x) + 1)
+1/(x*(x^2 - q))^(1/3)
+sqrt(x^4 + 1)/(-x^4 + 1)
+(b*x + a)^m*(d*x + c)^(-m - 3)*(f*x + e)*(h*x + g)
+sqrt(-x^2 + 1)/sqrt(-3*x^2 + 2)
+(B*x^n + A)*(e*x)^m/((b*x^n + a)^3*(d*x^n + c)^2)
+1/((c*e^2*x^4 + b*e^2*x^2 + b*d*e - c*d^2)*sqrt(e*x^2 + d))
+sqrt(-x^2 + 1)*x^4/(c*x^4 + b*x^2 + a)
+(a + b*log(c*x^n))*log(e*x + 1)/x
+(a + b*log(c*x^n))^2*log(d*(f*x^2 + e)^m)/x^2
+log((b*x + a)/((-a*d + b*c)*x))*log(x)/x
+log(a*tanh(x))
+sin(b*x^n + a)^2
+sin(x^2 + x + 1/4)/x
+sin(c*x^2 - b*x - a)^2*x
+sqrt(a + a*sin(f*x + e))*sqrt(g*sin(f*x + e))/(c + d*sin(f*x + e))
+(A + B*tan(x))/(a + b*sin(x))
+(A + B*csc(x))/(a + b*sin(x))
+cos(b*x + a)^2*(d*x + c)^(3/2)
+cos(b*x^n + a)*x^(-n - 1)
+(A + B*cos(d*x + c))*b^2*sqrt(b*cos(d*x + c))*cos(d*x + c)^2*sec(d*x + c)
+cos(x)^4/(a + b*cos(x)^2)
+(c + d*sec(f*x + e))/(a + b*cos(f*x + e))
+(A + B*tan(f*x + e) + C*tan(f*x + e)^2)*(a + b*tan(f*x + e))*sqrt(c + d*tan(f*x + e))
+(a + b*tan(f*x + e)^2)^(3/2)*cot(f*x + e)^6
+(a*csc(f*x + e))^m*(b*cot(f*x + e))^n
+cot(d*x + c)^2*sqrt(cot(d*x + c)*e)*e^2/(a + a*cot(d*x + c))^2
+sqrt(a + b*cot(x)^2)*tan(x)^4
+(a + a*sec(f*x + e))^(3/2)*sqrt(c - c*sec(f*x + e))*sec(f*x + e)
+(A + B*sec(d*x + c))*(a + a*sec(d*x + c))*sec(d*x + c)^(3/2)
+(A + C*sec(d*x + c)^2)*(a + a*sec(d*x + c))^3*cos(d*x + c)^(3/2)
+cos(f*x + e)^2/(a + b*sec(f*x + e)^2)
+(a + a*csc(x))^(3/2)
+sec(x)^3/(a + b*csc(x))
+(a + b*csc(d*sqrt(x) + c))^2/x
+sqrt(x)/(a + b*csc(d*sqrt(x) + c))^2
+csc(b*x + a)*sin(3*b*x + 3*a)/(d*x + c)^3
+sin(a + b*log(c*x^n))/x^2
+cos(a + b*log(c*x^n))^3
+(a + atan(c*x^3)*b)*(e*x + d)
+(a^2*c*x^2 + c)^p*exp(atan(a*x)*n)
+exp(acot(a*x)*n)/(a^2*c*x^2 + c)^(1/3)
+exp(acot(a*x)*n)/(a^2*c*x^2 + c)^(7/3)
+(a + asec(c*x)*b)*(e*x^2 + d)*x^3
+asec(a*x^5)/x
+exp(acsc(a*x))
+tanh(f*x + e)/(a + b*sinh(f*x + e)^2)^(5/2)
+sqrt(a + a*cosh(d*x + c))*x^3
+cosh(b*x^n + a)^3/x
+csch(x)^6/(a + b*cosh(x))
+cos(tanh(b*x + a))
+(a + b*sech(d*sqrt(x) + c))*x
+(a + acosh(c*x)*b)*(e*x^2 + d)^3/x
+(a + atanh(c/x^2)*b)^2/x
+(a + atanh(c*x)*b)/((e*x + d)*x)
+atanh(sqrt(e)*x/sqrt(e*x^2 + d))*x^3
+(a + acsch(c*x)*b)*x/(e*x^2 + d)^2
+erf(b*x)/(x^3*exp(b^2*x^2))
+cos(b^2*x^2*pi/2)*fresnels(b*x)/x^4
+cosh(x)*log(cosh(x)^2 + 1)^2
+asin(x)*x^3/sqrt(-x^4 + 1)
+1/((x - 1)*(x^2 + q - 2*x))^(1/3)
+x/((-d*x^3 + 8)*sqrt(d*x^3 + 1))
+b^2*sqrt(b*x)*(d*x + c)^n*(f*x + e)*x^2
+(b*x + a)^m*(d*x + c)^(-m - 4)*(f*x + e)^p
+(C*x^2 + B*x + A)*sqrt(b*x + a)*sqrt(d*x + c)/sqrt(f*x + e)
+sqrt(b*x^2 + a)*sqrt(c*x)
+(d*x^(2*n) + c)^p/((-b*x^n + a)*(b*x^n + a))
+(-x + 5)/((2*x + 3)^3*sqrt(3*x^2 + 2))
+(f*x^2 + e*x + d)/sqrt(c*x^2 + a)
+(5*x^4 - x^3 + 3*x^2 + x + 2)/((2*x + 5)^4*(2*x^2 - x + 3)^(3/2))
+(e*x^2 + d)^q/((c*x^4 + b*x^2 + a)*x^2)
+sqrt(b^2*x^4 + 2*a*b*x^2 + a^2)*sqrt(d*x^2 + e*x + c)
+((sqrt(3) - 3)*x^4 - 2*sqrt(3) + 3)/(x^8 - x^4 + 1)
+((2*n*(p + 1) + 1)*c*x^(2*n) + b*(n*p + n + 1)*x^n + a)*(b*x^n + c*x^(2*n) + a)^p
+((2*n*(p + 1) + m + 1)*c*x^(2*n) + b*(n*p + m + n + 1)*x^n + a*(m + 1))*(b*x^n + c*x^(2*n) + a)^p*(g*x)^m
+sqrt(a/x^3)/sqrt(x^3 + 1)
+(b*x + a)^3*x^m*exp(-b*x - a)
+x/(a + b*exp(d*x + c))^3
+F^((a + b*log(c*(e*x + d)^n))^2*f)/(e*g*x + d*g)
+(A + B*log((b*x + a)*e/(d*x + c)))^2*(d*i*x + c*i)/(b*g*x + a*g)^2
+log(((b*x + a)^p*(d*x + c)^q*f)^r*e)^2/(b*x + a)^3
+log((F^((d*x + c)*e))^n*b + pi)
+(a + a*sin(d*x + c))^n
+(a + b*sin(d*x + c))^(3/2)
+csc(b*x + a)/(d*x + c)
+(a + a*sin(f*x + e))*(d*x + c)^m
+cos(b*x + a)^3/(d*x + c)^(3/2)
+cos(b*x^n + a)^2*x^(-2*n - 1)
+cos(c*x^2 + b*x + a)*(e*x + d)^2
+(A + B*cos(d*x + c))*(a + a*cos(d*x + c))^(3/2)*sec(d*x + c)^2
+(A + B*cos(d*x + c) + C*cos(d*x + c)^2)*sec(d*x + c)/(a + a*cos(d*x + c))^(5/2)
+(A + C*cos(d*x + c)^2)/((a + a*cos(d*x + c))^(5/2)*sqrt(sec(d*x + c)))
+sin(x)^4/(a + b*cos(x)^2)
+(A + B*tan(d*x + c))*(a + b*tan(d*x + c))^3*tan(d*x + c)^2
+(d*x + c)^3/(a + b*cot(f*x + e))
+1/(sqrt(a + a*sec(f*x + e))*(c - c*sec(f*x + e))^3)
+(a + a*sec(f*x + e))^(5/2)*(c - c*sec(f*x + e))^(3/2)*sec(f*x + e)
+sec(f*x + e)/((a + a*sec(f*x + e))^3*(c + d*sec(f*x + e))^2)
+x/(a + b*csc(d*sqrt(x) + c))^2
+(d*x + c)^2*tan(b*x + a)^3
+asin(a*x)^3/x^3
+(a + asin(c*x)*b)^2*x^4/(-c^2*d*x^2 + d)^3
+1/sqrt(a + asin(c*x)*b)
+atan(sinh(x))
+tanh(d*x + c)^3/(a + b*sinh(d*x + c))
+sech(f*x + e)^3/sqrt(a + b*sinh(f*x + e)^2)
+1/(a + b*csch(d*x + c)^2)^3
+(a + asinh(c*x)*b)^2*x^2/(c^2*d*x^2 + d)^(3/2)
+(a + asinh(c*x)*b)/(e*x^2 + d)^(3/2)
+(d*x)^m/(a + acosh(c*x)*b)
+1/((a + acosh(c*x)*b)*(e*x^2 + d)^(5/2))
+(a + atanh(c*sqrt(x))*b)^3*x^3
+x^m*exp(asech(a*x^3))

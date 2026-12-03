@@ -32,8 +32,13 @@ integrals by limits, principal values, residues and the like) is the glue code m
 SymJ's `SymJRischIntegrateExt` (`src/glue.jl`). Where it needs the antiderivative of a plain
 integrand it calls `_core` (`src/backends.jl`), which tries the backends in turn:
 
-* `method = :auto` (default): RischIntegrate first when the integrand is rational in `x`,
-  SymJOSR first otherwise; the other as the fallback.
+* `method = :auto` (default): RischIntegrate first, with no limit, when the integrand is
+  rational in `x`, then SymJOSR. Otherwise a quick try of RischIntegrate
+  (`risch_quick = 0.5` seconds), then SymJOSR, then RischIntegrate again if the quick try
+  ran out of time or its answer wasn't taken. The quick try's answer is taken only when
+  it's plain: one expression, with no parameter's sign left open (that would be an answer
+  by cases), no root sums, and no `i` unless the integrand has one. Otherwise SymJOSR's
+  generic, checked answer is preferred. `risch_quick = 0` gives SymJOSR first.
 * Definite integrals and `dsolve` (through `SymJ._INTEGRATOR`) with `:auto`: RischIntegrate
   first for every integrand, and SymJOSR only when RischIntegrate fails without proving
   `NotElementary`. Their limits at the ends and checks for jumps want real, continuous
@@ -78,6 +83,27 @@ under other policies and limits:
   the same session. So a session's first integrals can time out where later ones would
   not. `bench/compile_report.jl` lists the routes that compile most.
 
+### The quick try (2026-12-02)
+
+On easy integrals RischIntegrate is much faster than SymJOSR, so the quick try makes them
+as fast as with SymJ's old RischIntegrate extension. On harder ones it costs a little time.
+In both runs the configurations alternated per problem in one session
+(`bench/apostol_compare.jl`; `bench/worker.jl` with `BENCH_CONFIGS=AUTO,AUTO0`, compared by
+`bench/compare_configs.jl`):
+
+| | Apostol (175), compiled | RUBI sample (1,693): verified | hours | median s |
+|:--|--:|--:|--:|--:|
+| SymJ + RischIntegrate (old extension) | 1.8 s, 175 verified | | | |
+| `:auto`, quick try (default) | 2.0 s, 175 verified | 1,370 | 2.92 | 1.23 |
+| `:auto`, `risch_quick = 0` | 6.3 s, 175 verified | 1,370 | 2.87 | 0.87 |
+
+On the RUBI sample, answers are 3% larger in all where both solve, and the same size on
+1,159 of 1,366. Without the plain-answer gate, the quick try lost 47 checked answers
+(1,335 against 1,382): it returned RischIntegrate's answers by cases, root sums and
+complex forms in place of SymJOSR's checked ones.
+Gating on the final answer instead (cases that merge into one answer accepted, the rest
+redone with SymJOSR first) verified 12 fewer than SymJOSR first, in 17% more time.
+
 ## Status and open questions
 
 * **Transition from SymJ's extension.** SymJ still has `SymJRischIntegrateExt`, loaded
@@ -102,6 +128,5 @@ under other policies and limits:
   SymJOSR has it; with an older one this package sets its session-wide deadline.
   RischIntegrate's (#223, from its `main` until released) likewise, as `risch_timeout`:
   by default none when it goes first, 10 s when it is the fallback.
-* **RischIntegrate main**: of the regressions since 1.5.1
-  (`notes/risch-handoff-main-regressions.md`), one is left: ∫₀^π x sin x/(1 + cos² x) dx
-  comes out as a float, not `π^2/4` (the exact check is `@test_broken`). See `notes/handoff.md`.
+* **RischIntegrate main**: its regressions since 1.5.1
+  (`notes/risch-handoff-main-regressions.md`) are all fixed, as of its #226.

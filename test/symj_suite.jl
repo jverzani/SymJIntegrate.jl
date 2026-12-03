@@ -104,12 +104,16 @@
         # y > 0 (SymPy #7158)
         let y = Sym(:y)
             @test ∫(SymJ.piecewise((y ~ 0) => 1, true => x * y), x) == SymJ.piecewise((y ~ 0) => x, true => x^2 * y / 2)
-            F = ∫(log(abs(x^2 - y^2)), x; assume = (y ≫ 0,))
-            # (broken with :auto: SymJOSR's answer is an atanh form, real only for |x| < y;
-            # over ℝ or over ℂ is an open decision, see the README)
-            osr_first = SymJIntegrate._OPTS[].method === :auto
-            @test N(subs(diff(F, x), x => 1, y => 3)) ≈ log(8) broken = osr_first
-            @test N(subs(diff(F, x), x => 4, y => 3)) ≈ log(7) broken = osr_first
+            # (RischIntegrate's answer, real on the whole line; :auto gives SymJOSR's, below:
+            # the quick try's answer needs a sign the assumptions leave open)
+            F = ∫(log(abs(x^2 - y^2)), x; assume = (y ≫ 0,), method = :risch)
+            @test N(subs(diff(F, x), x => 1, y => 3)) ≈ log(8)
+            @test N(subs(diff(F, x), x => 4, y => 3)) ≈ log(7)
+            # SymJOSR's answer is an atanh form, real only for |x| < y: over ℝ or over ℂ is an
+            # open decision (see the README)
+            G = ∫(log(abs(x^2 - y^2)), x; assume = (y ≫ 0,), method = :osr)
+            @test_broken N(subs(diff(G, x), x => 1, y => 3)) ≈ log(8)
+            @test_broken N(subs(diff(G, x), x => 4, y => 3)) ≈ log(7)
             @test N(subs(∫(log(abs(x^2 - y^2)), (x, 0, 2y); assume = (y ≫ 0,)), y => 3)) ≈ 11.0708601 rtol = 1e-6
         end
         # floats in the limits: a float value (SymPy #7334)
@@ -727,12 +731,7 @@
     @testset "missing cases (SymPy review, round 11)" begin
         @syms n
         # x q(x) with q symmetric about the middle; log sin over [0, π/2] (#16396, #16084)
-        # (exact value broken: a float since RischIntegrate #224, which fixed the sign; see
-        # notes/risch-handoff-main-regressions.md)
-        let v = integrate(x * sin(x) / (1 + cos(x)^2), (x, 0, PI))
-            @test N(v) ≈ π^2 / 4
-            @test_broken v == PI^2 / 4
-        end
+        @test integrate(x * sin(x) / (1 + cos(x)^2), (x, 0, PI)) == PI^2 / 4
         @test N(integrate(log(sin(x)), (x, 0, PI / 2))) ≈ -pi * log(2) / 2
         # xⁿ e^(-x) log x with no assumption: Cases, divergence in its own case (#15432)
         @test integrate(x^n * exp(-x) * log(x), (x, 0, Inf)) isa SymJ.Cases

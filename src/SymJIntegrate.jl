@@ -42,7 +42,7 @@ include("glue.jl")
 _SYMJ_RISCH_EXT || (Base.diff(F::RischIntegrate.IntegralWithRootSums, x::SymJ.Sym) = _diff_rootsums(F, x))
 
 """
-    integrate(f, x; assume, method, timeout, risch_timeout, check, kw...)
+    integrate(f, x; assume, method, timeout, risch_timeout, risch_quick, check, kw...)
     integrate(f, (x, a, b), more...; assume, principal_value, drop_removable_singularities, ...)
     integrate(f)
 
@@ -64,6 +64,8 @@ Keywords for the backends (see [`SymJIntegrate.Options`](@ref)):
   fallback, no limit when it goes first);
   as the fallback it may run out of time before proving non-elementarity, giving
   `RischIntegrate.TimedOut` in place of `NotElementary`;
+* `risch_quick = 0.5`: with `:auto`, seconds of a first try of RischIntegrate on an
+  integrand that is not rational, before SymJOSR (0: SymJOSR first);
 * `check = true`: verify SymJOSR's answers numerically.
 
 Other keywords are passed to RischIntegrate's `risch_integrate`.
@@ -71,8 +73,9 @@ Other keywords are passed to RischIntegrate's `risch_integrate`.
 With no answer from any backend, RischIntegrate's exception is thrown: `NotElementary`
 when there is provably no elementary antiderivative.
 """
-function integrate(args...; method = nothing, timeout = nothing, risch_timeout = nothing, check = nothing, kw...)
-    o = _options(; method, timeout, risch_timeout, check)
+function integrate(args...; method = nothing, timeout = nothing, risch_timeout = nothing, risch_quick = nothing,
+                   check = nothing, kw...)
+    o = _options(; method, timeout, risch_timeout, risch_quick, check)
     # (a budget of time per call, shared by the calls inside it; see _Budget)
     with(() -> _integrate(_sym_first(args)...; kw...), _OPTS => o, _BUDGET => _Budget())
 end
