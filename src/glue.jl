@@ -11,6 +11,7 @@ function _integrate(ex::Sym, x::Sym; assume = nothing, kw...)
     # (a variable that is not a symbol was taken as a constant: ∫ sin(x) d(sin(x)) gave
     # sin(x)^2; SymPy #4459)
     SymJ._isnamed(x) || throw(ArgumentError("integrate: $x is not a symbol; integrate with respect to a symbol (substitute u = $x first)"))
+    _iscomplex(kw) && return _integrate_complex(ex, x; kw...)
     r = _unwrap(_indefinite_by_signs(ex, x; assume, kw...))
     # over ℝ, log|u| (each case under its conditions)
     A0 = something(SymJ._assumptions(assume), SymJ.Assumptions())
@@ -24,6 +25,27 @@ function _integrate(ex::Sym, x::Sym; assume = nothing, kw...)
     # exp(c log u) as u^c, the integrand's own form (xⁿ log x had exp(n log x) back)
     r isa Sym && (r = SymJ._exp_log_powers(r))
     r isa Sym && !SymJ._isexactex(ex) ? SymJ._floatify(r) : r
+end
+
+# domain = :complex (RischIntegrate #226, experimental): a local antiderivative in a complex
+# variable x, F′ = f as a holomorphic derivative, one answer for every real value of the
+# parameters. None of the rewrites above that take x real: no log|u| (the answer's log(u)
+# is the complex logarithm on purpose), no abs, sign, max or min as piecewise functions,
+# no conj(x), real(x), imag(x) as x, x, 0, no |x| out of a radical, no cases on the signs of
+# parameters (RischIntegrate needs no sign oracle there). The integrand goes to the
+# backends as it is: abs, sign and conj, not holomorphic, give RischNotImplemented. An
+# answer with root sums or special functions is RischIntegrate's
+# ComplexIntegralWithRootSums, returned as it is.
+_iscomplex(kw) = get(kw, :domain, nothing) === :complex
+function _integrate_complex(ex::Sym, x::Sym; kw...)
+    # (a factor free of x outside, as in _indefinite)
+    # (an answer with root sums for the rest: the whole integrand instead)
+    c, t = SymJ._split_kfree(ex, x)
+    r = _unwrap(_core(isone(c) ? ex : t, x; kw...))
+    isone(c) || (r = r isa Sym ? c * r : _unwrap(_core(ex, x; kw...)))
+    r isa Sym || return r
+    r = SymJ._exp_log_powers(r)
+    SymJ._isexactex(ex) ? r : SymJ._floatify(r)
 end
 
 # An antiderivative over ℝ: its terms c log(u), c free of x, with u real and not known
@@ -404,7 +426,9 @@ end
 # (with method = :auto, RischIntegrate first: the limits at the ends and the checks for
 # jumps on the interval want its real, continuous antiderivatives, where SymJOSR's generic
 # ones, over ℂ, with special functions the limits do not take, failed 20 of SymJ's tests)
+# (domain = :complex: RischIntegrate has no definite integrals in a complex variable)
 _integrate(ex::Union{Sym,SymJ.Cases}, xab::Tuple, more::Tuple...; kw...) =
+    _iscomplex(kw) ? throw(ArgumentError("integrate: definite integration with domain = :complex is not supported")) :
     with(() -> _integrate_definite(ex, xab, more...; kw...), _OPTS => _risch_first_options(_OPTS[]))
 function _integrate_definite(ex::Union{Sym,SymJ.Cases}, xab::Tuple, more::Tuple...; assume = nothing,
                              principal_value::Bool = false, drop_removable_singularities::Bool = false, kw...)

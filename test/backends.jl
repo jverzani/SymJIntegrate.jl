@@ -117,4 +117,33 @@
         @test_throws RischIntegrate.NotElementary integrate(f, x; risch_timeout = Inf)
         @test_throws (SymJIntegrate._risch_has_timeout() ? Union{RischIntegrate.NotElementary,RischIntegrate.TimedOut} : RischIntegrate.NotElementary) integrate(f, x)
     end
+
+    # domain = :complex (RischIntegrate #226): a local antiderivative in a complex x, with
+    # none of the rewrites that take x real (RischIntegrate's handoff note)
+    if any(m -> :domain in Base.kwarg_decl(m), methods(RischIntegrate.risch_integrate))
+        @testset "domain = :complex" begin
+            # F′ = f at points off the real axis, the parameters real
+            function cderiv_ok(F, f)
+                vals = (a => 0.7, b => -1.3)
+                all((0.4 + 0.3im, -1.3 - 0.7im)) do z
+                    h = 1e-6
+                    d = (N(subs(F, x => z + h, vals...)) - N(subs(F, x => z - h, vals...))) / 2h
+                    isapprox(d, N(subs(f, x => z, vals...)); rtol = 1e-6)
+                end
+            end
+            for m in (:risch, :auto)
+                @test isequal(integrate(1 / x, x; domain = :complex, method = m), log(x))       # not log|x|
+                @test isequal(integrate(1 / (x - a), x; domain = :complex, method = m), log(x - a))
+                for f in (1 / (x + 1), 1 / (x - (a + b * im)), 1 / (x - im), exp(im * x), 3 / (x^2 + 1), a / (x - 2))
+                    @test cderiv_ok(integrate(f, x; domain = :complex, method = m), f)
+                end
+            end
+            @test isequal(integrate(1 / x, x), log(abs(x)))                                    # over ℝ as before
+            # not holomorphic: passed through, and refused
+            for f in (abs(x), sign(x), conj(x))
+                @test_throws RischIntegrate.RischNotImplemented integrate(f, x; domain = :complex, method = :risch)
+            end
+            @test_throws ArgumentError integrate(1 / x, (x, 1, 2); domain = :complex)
+        end
+    end
 end

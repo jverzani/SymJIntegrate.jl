@@ -68,7 +68,10 @@ Keywords for the backends (see [`SymJIntegrate.Options`](@ref)):
   integrand that is not rational, before SymJOSR (0: SymJOSR first);
 * `check = true`: verify SymJOSR's answers numerically.
 
-Other keywords are passed to RischIntegrate's `risch_integrate`.
+Other keywords are passed to RischIntegrate's `risch_integrate`. With its experimental
+`domain = :complex`, the antiderivative is a local one in a complex variable `x`
+(`F′ = f` holomorphically): none of the rewrites above that take `x` real (`log(x)`, not
+`log|x|`; no cases on signs), indefinite integrals only.
 
 With no answer from any backend, RischIntegrate's exception is thrown: `NotElementary`
 when there is provably no elementary antiderivative.
