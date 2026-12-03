@@ -974,7 +974,7 @@
         @test isequal(integrate(x^n, x), x^(n + 1) / (n + 1))
         # t² - 1 > 0 decides the sign of -1/(t² - 1)
         B = SymJ._with_fact(SymJ.Assumptions(), SymJ.Relation(:gt, t^2 - 1, SymJ.ZERO))
-        @test SymJ._sign_oracle(B)(-1 / (t^2 - 1)) == -1
+        @test SymJIntegrate._sign_oracle(B)(-1 / (t^2 - 1)) == -1
     end
 
     @testset "indefinite integrals over ℝ: log|u|" begin

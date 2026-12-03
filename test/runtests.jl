@@ -13,6 +13,12 @@ fd(f, v; h = 1e-6) = (f(v + h) - f(v - h)) / (2h)
 
 include("backends.jl")
 
+# the definite-integral code moved from SymJ: its unit tests
+@testset "definite integrals: helpers" begin
+    # no zeros by bounds: 1 + x^2 sin(x)^2 ≥ 1 (SymPy #27139; was in SymJ's review.jl)
+    @test isempty(SymJIntegrate._zeros_in(1 + x^2 * sin(x)^2, x, Sym(0), Sym(1)))
+end
+
 # SymJ's tests of its RischIntegrate extension, with RischIntegrate alone (as SymJ had
 # it) and with the default combination of the backends. SYMJINTEGRATE_SUITE = "risch",
 # "auto", "both" (the default) or "none".

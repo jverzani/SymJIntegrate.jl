@@ -98,7 +98,7 @@ function _radicand_signs(u::Sym, x::Sym, A::SymJ.Assumptions)
         false
     end)
     isempty(rads) && return A
-    oracle = SymJ._sign_oracle(A)
+    oracle = _sign_oracle(A)
     for r in rads
         s = oracle(r)
         s in (1, -1) || continue
@@ -125,7 +125,7 @@ function _indefinite_by_signs(ex::Sym, x::Sym; assume = nothing, kw...)
     # leaves (conditions, assumptions, answer)
     function split(B, conds, depth)
         asked = Sym[]
-        base = SymJ._sign_oracle(B)
+        base = _sign_oracle(B)
         oracle = function (p)
             s = base(p)
             q = Sym(p)
@@ -281,7 +281,7 @@ function _indefinite(ex::Sym, x::Sym; assume = nothing, kw...)
         return R
     end
     if A !== nothing && _has_oracle() && !haskey(kw, :sign)
-        kw = (; sign = SymJ._sign_oracle(A), kw...)
+        kw = (; sign = _sign_oracle(A), kw...)
     end
     # values of unknown functions free of x (f(1)) are constants: symbols in their place
     # while integrating (RischIntegrate takes no SymFunction; SymPy #14796)
@@ -294,14 +294,14 @@ function _indefinite(ex::Sym, x::Sym; assume = nothing, kw...)
         return r isa Sym ? subs(r, back...) : r
     end
     # terms with an unknown function of x: held as ∫ f(x) dx, the rest integrated
-    rest, held = SymJ._split_opaque(ex, x)
-    P = SymJ._total_derivative(held, x)                 # (f'g + fg' = (fg)'; SymPy #6958)
+    rest, held = _split_opaque(ex, x)
+    P = _total_derivative(held, x)                 # (f'g + fg' = (fg)'; SymPy #6958)
     if P !== nothing
         return iszero(rest) ? P : _integrate(rest, x; assume, kw...) + P
     end
     if !isempty(held)
         # (∫ u'(x) dx = u(x): dsolve(f' ~ a g', f(x)) kept ∫ g'(x) dx; SymPy #13691)
-        H = SymJ._add_many(c * something(SymJ._deriv_antider(g, x), SymJ._hasfn(g, :dirac) ? SymJ._integrate_dirac(g, x) : nothing,
+        H = SymJ._add_many(c * something(_deriv_antider(g, x), SymJ._hasfn(g, :dirac) ? SymJ._integrate_dirac(g, x) : nothing,
                                          SymJ._mkfn_node(:Integral, Sym[g, x])) for (c, g) in held)
         return iszero(rest) ? H : _integrate(rest, x; assume, kw...) + H
     end
@@ -422,7 +422,7 @@ end
 # at the singular points inside and at ±∞ (see SymJ's definite.jl)
 # (an inner integral by cases, as the integrand of an outer one: the cases the outer
 # interval allows). drop_removable_singularities = true merges a case p = q into the
-# general formula when its value is the formula's limit there (SymJ._drop_removable).
+# general formula when its value is the formula's limit there (_drop_removable).
 # (with method = :auto, RischIntegrate first: the limits at the ends and the checks for
 # jumps on the interval want its real, continuous antiderivatives, where SymJOSR's generic
 # ones, over ℂ, with special functions the limits do not take, failed 20 of SymJ's tests)
@@ -441,7 +441,7 @@ function _integrate_definite(ex::Union{Sym,SymJ.Cases}, xab::Tuple, more::Tuple.
             length(t) == 3 || continue
             y, a, b = Sym(t[1]), Sym(t[2]), Sym(t[3])
             (SymJ._hassymbol(a) || SymJ._hassymbol(b)) && continue
-            lo, hi = SymJ._less(b, a, SymJ.Assumptions()) ? (b, a) : (a, b)
+            lo, hi = _less(b, a, SymJ.Assumptions()) ? (b, a) : (a, b)
             SymJ._isinfpt(lo) || push!(facts, SymJ.Relation(:ge, y, lo))
             SymJ._isinfpt(hi) || push!(facts, SymJ.Relation(:le, y, hi))
         end
@@ -451,20 +451,20 @@ function _integrate_definite(ex::Union{Sym,SymJ.Cases}, xab::Tuple, more::Tuple.
         B = SymJ._with_fact(A, SymJ.FactAnd(facts))
         B === nothing ? assume : B                      # (contradicting ones: as given)
     end
-    # (no elementary antiderivative: where SymJ._held_definite finds the integral
-    # convergent, its value by differentiation under the integral sign (SymJ._feynman,
+    # (no elementary antiderivative: where _held_definite finds the integral
+    # convergent, its value by differentiation under the integral sign (_feynman,
     # checked against quadrature), else the integral unevaluated, with its N by quadrature;
     # else the error)
     function definite(g, t, A)
         try
-            SymJ._definite_integral(g, t, A, antider; principal_value)
+            _definite_integral(g, t, A, antider; principal_value)
         catch err
             (err isa RischIntegrate.NotElementary && g isa Sym && length(t) == 3) || rethrow()
             x, lo, hi = Sym(t[1]), SymJ._endpoint(t[2]), SymJ._endpoint(t[3])
-            h = SymJ._held_definite(g, x, lo, hi)
+            h = _held_definite(g, x, lo, hi)
             h === nothing && rethrow()
             q = try N(h) catch; NaN end
-            v = q isa Real ? SymJ._feynman(g, x, lo, hi, q, _integrate) : nothing
+            v = q isa Real ? _feynman(g, x, lo, hi, q, _integrate) : nothing
             v === nothing ? h : v
         end
     end
@@ -472,7 +472,7 @@ function _integrate_definite(ex::Union{Sym,SymJ.Cases}, xab::Tuple, more::Tuple.
     for (i, t) in enumerate(more)
         v = definite(v, t, within(more[(i + 1):end]))
     end
-    v = drop_removable_singularities ? SymJ._drop_removable(v) : v
+    v = drop_removable_singularities ? _drop_removable(v) : v
     # (floats in the integrand, its cases or the limits: the value's numbers floats, as for
     # the antiderivative; SymPy #7334)
     inexact(w) = w isa Sym && !SymJ._isexactex(w) && !SymJ._isinfpt(w)

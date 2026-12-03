@@ -38,7 +38,7 @@ function _dpolylog(re::Bool)
 end
 
 function _init_symj()
-    SymJ._SYMBOLIC_ON[] = _symbolic_on
+    _SYMBOLIC_ON[] = _symbolic_on
     reg(name; kw...) = _hasri(name) && SymJ.register_function!(name; julia = getfield(RischIntegrate, name), kw...)
     # Cl₂(kπ) = 0 for integers k (sin(jkπ) = 0 in its series; ∫₀^(π/2) log sin x came out
     # with clausen2(π) left in; SymPy #16084)
