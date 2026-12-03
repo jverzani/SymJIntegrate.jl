@@ -1,5 +1,6 @@
 # SymJIntegrate against SymJ's old RischIntegrate extension on the 175 Apostol problems
 # (bench/apostol_problems.jl): coverage and time, before removing the extension from SymJ.
+# (It needs a SymJ from before SymJ #262, which removed the extension.)
 #
 #   julia --project=. bench/apostol_compare.jl [out.tsv]
 #

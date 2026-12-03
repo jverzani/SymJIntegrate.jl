@@ -31,16 +31,11 @@ using PrecompileTools: @setup_workload, @compile_workload
 
 export integrate
 
-# SymJ's own RischIntegrate extension, loaded with RischIntegrate, defines some of the
-# methods glue.jl and specialfunctions.jl define; while it exists those are left to it.
-# (Remove once SymJ drops the extension.)
-const _SYMJ_RISCH_EXT = Base.get_extension(SymJ, :SymJRischIntegrateExt) !== nothing
-
 include("backends.jl")
 include("definite.jl")
 include("glue.jl")
 
-_SYMJ_RISCH_EXT || (Base.diff(F::RischIntegrate.IntegralWithRootSums, x::SymJ.Sym) = _diff_rootsums(F, x))
+Base.diff(F::RischIntegrate.IntegralWithRootSums, x::SymJ.Sym) = _diff_rootsums(F, x)
 
 """
     integrate(f, x; assume, method, timeout, risch_timeout, risch_quick, check, kw...)

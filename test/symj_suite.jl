@@ -1,4 +1,4 @@
-# SymJ's tests of its RischIntegrate extension (test/extensions.jl, from the
+# SymJ's tests of its former RischIntegrate extension (test/extensions.jl, from the
 # "RischIntegrate: special functions in answers" testset on), moved here with the glue
 # code: `RischIntegrate.integrate` is `integrate`. Run once per method by runtests.jl.
     @testset "RischIntegrate: special functions in answers" begin
