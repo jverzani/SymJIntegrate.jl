@@ -66,3 +66,9 @@ probably isn't found exactly any more, so SymJ's definite-integral code falls ba
 number. The value is the same with `method = :risch` and `:auto`, since definite
 integrals try RischIntegrate first. In SymJIntegrate's tests the exact check is
 `@test_broken` ("missing cases (SymPy review, round 11)"), and a numeric check passes.
+
+## Status, 2026-12-03: all fixed
+
+With RischIntegrate main at 5dbf65f (after #226), the definite integral is exactly
+`π^2/4` again, in both `method = :risch` and `:auto`. SymJIntegrate's test is back to
+`@test … == PI^2 / 4` (PR #5).

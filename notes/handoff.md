@@ -23,32 +23,25 @@ for the design: how the backends are combined, and why.
   - `risch-handoff-main-regressions.md`: **open**. RischIntegrate main since 1.5.1 has 3
     regressions; the RischIntegrate side is looking into them.
 
-## Test status (local, Julia 1.13.4, 2026-12-02)
+## Test status (local, Julia 1.13.4, 2026-12-03)
 
-With RischIntegrate main after #224 and #225, SymJOSR main and SymJ main:
+With RischIntegrate main at 5dbf65f (after #226), SymJOSR main and SymJ main:
 
 | | Result |
 |---|---|
-| `test/backends.jl` | 34 of 34 |
-| SymJ's suite, `:risch` | 505, 1 broken, 5.6 min |
-| SymJ's suite, `:auto` | 503, 3 broken, 3.5 min |
+| `test/backends.jl` | 47 of 47 |
+| SymJ's suite, `:risch` | 505, 2 broken |
+| SymJ's suite, `:auto` | 505, 2 broken |
 
-The broken tests:
-
-- **Both modes:** "missing cases (SymPy review, round 11)",
-  `integrate(x * sin(x) / (1 + cos(x)^2), (x, 0, PI))` is a float equal to π²/4, not
-  `PI^2 / 4`. That's inexact since RischIntegrate #224, which fixed its sign. The numeric
-  check passes, the exact one is `@test_broken`. See
-  `notes/risch-handoff-main-regressions.md`, status section.
-- **`:auto` only:** the 2 over-ℝ tests (below).
-
-RischIntegrate's other two regressions are fixed: the dsolve test passes again, and the
-double integral over the disc runs again (49 s, was 15 min).
+The 2 broken tests are SymJOSR's over-ℂ form of ∫ log|x² − y²| dx, tested explicitly
+with `method = :osr` (below). RischIntegrate's three regressions since 1.5.1 are all
+fixed (`notes/risch-handoff-main-regressions.md`).
 
 ## Open questions and next steps, in rough order
 
-1. **The inexact definite integral** (RischIntegrate #224): when RischIntegrate has a fix,
-   the `@test_broken` reports an "Unexpected Pass"; change it back to `@test`.
+1. **Tag RischIntegrate** (the user plans to, before removing SymJ's extension), after
+   adding the precompile entries in `notes/risch-handoff-precompile.md`. Then move
+   RischIntegrate back to the registry in `[sources]`, with compat for the new release.
 2. **Over ℝ or over ℂ** (the user's decision, deferred). SymJOSR's indefinite answers can
    be real on only part of the line: `∫ log|x² - y²| dx` is an atanh form, 2 tests marked
    `broken = osr_first`. The README lists two candidate remedies: check SymJOSR's answers

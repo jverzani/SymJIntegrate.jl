@@ -731,12 +731,7 @@
     @testset "missing cases (SymPy review, round 11)" begin
         @syms n
         # x q(x) with q symmetric about the middle; log sin over [0, π/2] (#16396, #16084)
-        # (exact value broken: a float since RischIntegrate #224, which fixed the sign; see
-        # notes/risch-handoff-main-regressions.md)
-        let v = integrate(x * sin(x) / (1 + cos(x)^2), (x, 0, PI))
-            @test N(v) ≈ π^2 / 4
-            @test_broken v == PI^2 / 4
-        end
+        @test integrate(x * sin(x) / (1 + cos(x)^2), (x, 0, PI)) == PI^2 / 4
         @test N(integrate(log(sin(x)), (x, 0, PI / 2))) ≈ -pi * log(2) / 2
         # xⁿ e^(-x) log x with no assumption: Cases, divergence in its own case (#15432)
         @test integrate(x^n * exp(-x) * log(x), (x, 0, Inf)) isa SymJ.Cases
