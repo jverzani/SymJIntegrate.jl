@@ -11,12 +11,11 @@ SymJOSR = "e79e1aeb-f1e6-4c79-b7b9-f0872eb2a392"
 
 [sources]
 SymJ = {rev = "main", url = "https://github.com/jverzani/SymJ.jl"}
-RischIntegrate = {rev = "main", url = "https://github.com/jverzani/RischIntegrate.jl"}
 SymJOSR = {rev = "main", url = "https://github.com/jverzani/SymJOSR.jl"}
 
 [compat]
 PrecompileTools = "1"
-RischIntegrate = "1.5"
+RischIntegrate = "1.6"
 Test = "1"
 julia = "1.12"
 
