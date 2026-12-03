@@ -37,6 +37,7 @@ export integrate
 const _SYMJ_RISCH_EXT = Base.get_extension(SymJ, :SymJRischIntegrateExt) !== nothing
 
 include("backends.jl")
+include("definite.jl")
 include("glue.jl")
 
 _SYMJ_RISCH_EXT || (Base.diff(F::RischIntegrate.IntegralWithRootSums, x::SymJ.Sym) = _diff_rootsums(F, x))
