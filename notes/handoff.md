@@ -15,9 +15,8 @@ for the design: how the backends are combined, and why.
     not yet released). By default there is no limit when RischIntegrate goes first and
     `RISCH_FALLBACK_TIMEOUT[] = 10.0` when it is the fallback. The keyword is detected on
     `risch_integrate`, not `integrate`, which forwards `kw...`.
-  - `[sources]`: SymJ, SymJOSR and RischIntegrate from GitHub `main`. RischIntegrate is
-    from `main` because #223 isn't released. Go back to the registry, with compat
-    "1.6" or whatever release has #223, once it is.
+  - `[sources]`: SymJ and SymJOSR from GitHub `main`. RischIntegrate is from the
+    registry, compat "1.6" (2026-12-03; 1.6.0 has #223).
 - **The notes in `notes/`** were passed to the other packages:
   - `risch-handoff-timeout.md` and `osr-handoff-timeout.md`: done (#223, #39).
   - `risch-handoff-main-regressions.md`: **open**. RischIntegrate main since 1.5.1 has 3
@@ -39,9 +38,8 @@ fixed (`notes/risch-handoff-main-regressions.md`).
 
 ## Open questions and next steps, in rough order
 
-1. **Tag RischIntegrate** (the user plans to, before removing SymJ's extension), after
-   adding the precompile entries in `notes/risch-handoff-precompile.md`. Then move
-   RischIntegrate back to the registry in `[sources]`, with compat for the new release.
+1. **Done (2026-12-03):** RischIntegrate 1.6.0 is tagged and used from the registry;
+   SymJ's extension is removed (SymJ #262, this package's #8 and #10).
 2. **Over ℝ or over ℂ** (the user's decision, deferred). SymJOSR's indefinite answers can
    be real on only part of the line: `∫ log|x² - y²| dx` is an atanh form, 2 tests marked
    `broken = osr_first`. The README lists two candidate remedies: check SymJOSR's answers

@@ -125,7 +125,8 @@ redone with SymJOSR first) verified 12 fewer than SymJOSR first, in 17% more tim
 * **SymJOSR's rules** are downloaded on first use (about 6 s to load).
 * **Time limits.** SymJOSR's `timeout` keyword (SymJOSR #39) is used when the installed
   SymJOSR has it; with an older one this package sets its session-wide deadline.
-  RischIntegrate's (#223, from its `main` until released) likewise, as `risch_timeout`:
+  RischIntegrate's (#223, in 1.6) likewise, as `risch_timeout`:
   by default none when it goes first, 10 s when it is the fallback.
-* **RischIntegrate main**: its regressions since 1.5.1
-  (`notes/risch-handoff-main-regressions.md`) are all fixed, as of its #226.
+* **RischIntegrate 1.6** from the registry (compat `"1.6"`): the time limit (#223), the
+  fixes for its regressions since 1.5.1 (#226, `notes/risch-handoff-main-regressions.md`),
+  `domain = :complex` (#226, #227, #229) and the precompile routes (#228).
