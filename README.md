@@ -29,7 +29,7 @@ Not registered: SymJ and SymJOSR come from GitHub through `[sources]` (Julia 1.1
 Everything SymJ does around an integral (assumptions; piecewise, `heaviside`, `dirac`,
 `abs`; unknown functions; answers by cases on parameter signs; `log|u|` over ℝ; definite
 integrals by limits, principal values, residues and the like) is the glue code moved from
-SymJ's `SymJRischIntegrateExt` (`src/glue.jl`). Where it needs the antiderivative of a plain
+SymJ's `SymJRischIntegrateExt` (`src/glue.jl`) and SymJ's definite integrals (`src/definite.jl`). Where it needs the antiderivative of a plain
 integrand it calls `_core` (`src/backends.jl`), which tries the backends in turn:
 
 * `method = :auto` (default): RischIntegrate first, with no limit, when the integrand is
@@ -106,12 +106,11 @@ redone with SymJOSR first) verified 12 fewer than SymJOSR first, in 17% more tim
 
 ## Status and open questions
 
-* **Transition from SymJ's extension.** SymJ still has `SymJRischIntegrateExt`, loaded
-  with RischIntegrate. This package defines its own `integrate` (not methods of
-  `RischIntegrate.integrate`), and leaves the methods the extension defines on
-  RischIntegrate's functions (`clausen2(::Sym)`, `diff` of an `IntegralWithRootSums`, ...)
-  to it while it exists (`_SYMJ_RISCH_EXT`). Once the extension is removed from SymJ,
-  SymJ's own uses (`dsolve` through `SymJ._INTEGRATOR`) are set by this package.
+* **SymJ's extension is gone.** SymJ #262 removed `SymJRischIntegrateExt`; its glue
+  code and its definite integrals (`src/definite.jl`) are here. This package defines its
+  own `integrate` (not methods of `RischIntegrate.integrate`), the methods on
+  RischIntegrate's functions (`clausen2(::Sym)`, `diff` of an `IntegralWithRootSums`, ...),
+  and SymJ's own uses (`dsolve` through `SymJ._INTEGRATOR`).
 * **Tests.** `test/symj_suite.jl` is SymJ's test file for the extension, run with
   `method = :risch` (the old behavior) and `method = :auto`; `test/backends.jl` tests the
   combination. `SYMJINTEGRATE_SUITE=risch|auto|both|none` picks the suite runs.

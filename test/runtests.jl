@@ -19,7 +19,7 @@ include("backends.jl")
     @test isempty(SymJIntegrate._zeros_in(1 + x^2 * sin(x)^2, x, Sym(0), Sym(1)))
 end
 
-# SymJ's tests of its RischIntegrate extension, with RischIntegrate alone (as SymJ had
+# SymJ's tests of its former RischIntegrate extension (removed in SymJ #262), with RischIntegrate alone (as SymJ had
 # it) and with the default combination of the backends. SYMJINTEGRATE_SUITE = "risch",
 # "auto", "both" (the default) or "none".
 modes = get(ENV, "SYMJINTEGRATE_SUITE", "both")

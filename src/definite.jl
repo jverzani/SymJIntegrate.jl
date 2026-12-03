@@ -16,8 +16,8 @@ using SymJ: ADD, Assumptions, Cases, DivisionByZero, E, GruntzError, FN, FUNCTIO
     _trig_period, _with_fact, _zero_sets!, add, apply_function, coeff, isexact, isfloat,
     numer_denom, piecewise, rewrite
 
-# Definite integrals from an antiderivative F of f (the RischIntegrate extension supplies
-# F). ∫ₐᵇ f dx is split at the singular points of f inside (a, b) (zeros of denominators
+# Definite integrals from an antiderivative F of f (glue.jl supplies F, from the
+# backends). ∫ₐᵇ f dx is split at the singular points of f inside (a, b) (zeros of denominators
 # and of logarithms' arguments, poles of tan, sec, cot, csc); on each piece the ends are
 # F's values, or its one-sided limits at a singular point or at ±∞. Splitting also
 # corrects a jump of F at such a point. A piece whose limit is infinite makes the integral
@@ -998,7 +998,7 @@ function _antiderivative(antider, f::Sym, x::Sym, A; numeric::Bool = false)
     _nodes(F) > 500 ? _refine(F, A) : simplify(F; assume = A)
 end
 
-# set by the RischIntegrate extension: (F, x, lo, hi) -> an expression for the numeric
+# set by _init_symj (specialfunctions.jl): (F, x, lo, hi) -> an expression for the numeric
 # antiderivative F valid on (lo, hi), or nothing
 const _SYMBOLIC_ON = Ref{Any}(nothing)
 

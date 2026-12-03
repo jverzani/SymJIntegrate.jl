@@ -8,10 +8,8 @@
 const RI_FUNCTIONS = [:clausen2 => 1, :clausen => 2, :repolylog => 3, :impolylog => 3,
                       :rehyp2f1 => 4, :imhyp2f1 => 4, :sinhint => 1, :coshint => 1]
 _hasri(f) = isdefined(RischIntegrate, f)
-# (while SymJ still has its RischIntegrate extension, which defines these methods, they
-# are not defined again: redefining a method is an error during precompilation)
 for (f, n) in RI_FUNCTIONS, sig in SymJ._symbolic_signatures(n)
-    (_hasri(f) && !_SYMJ_RISCH_EXT) || continue
+    _hasri(f) || continue
     args = [Symbol(:a, i) for i in 1:n]
     @eval RischIntegrate.$f($([:($a::$T) for (a, T) in zip(args, sig)]...)) =
         SymJ.apply_function($(QuoteNode(f)), Sym[$(args...)])
@@ -97,6 +95,17 @@ end
         # answers with special functions (Ei, ₁F₁): not every term type has them
         for f in (exp(x) / x, exp(a * x) / x, 1 / log(x)^(2 + a))
             try integrate(f, x; method = :risch) catch end
+        end
+        # definite integrals (src/definite.jl, from SymJ): a first one otherwise compiled for
+        # about 10 s. Limits at ±∞, a singular point inside, principal values, cases on a
+        # parameter, an iterated integral
+        y, oo = Sym(:y), SymJ.oo
+        for (f, r, kw) in ((x^2, ((x, 0, 1),), (;)), (1 / (1 + x^2), ((x, -oo, oo),), (;)),
+                           (sin(x) / x, ((x, 0, oo),), (;)), (exp(-a * x), ((x, 0, oo),), (;)),
+                           (1 / (x^2 + a), ((x, 0, 1),), (;)), (x * sin(x) / (1 + cos(x)^2), ((x, 0, SymJ.PI),), (;)),
+                           (1 / x, ((x, -1, 2),), (; principal_value = true)), (abs(x - 1), ((x, 0, 3),), (;)),
+                           (x * y, ((x, 0, 1), (y, 0, 2)), (;)))
+            try integrate(f, r...; kw...) catch end
         end
     end
 end
