@@ -78,6 +78,22 @@ end
         end
         P, H = SymJ.piecewise(x ≪ 0 => -x, true => x^2), SymJ.heaviside(x - 1)
         try integrate(P, x; method = :risch); integrate(x * H, x; method = :risch); integrate(cos(x) * SymJ.dirac(x - 1), x; method = :risch) catch end
+        # Routes a first call on SymJ terms still compiled for 0.3–7 s after RischIntegrate's own
+        # workload, which made :auto's 0.5 s quick try fail in a fresh session
+        # (bench/risch_precompile_gaps.jl, sym mode). Some are in RischIntegrate's workload on Expr
+        # terms, and some were left out of it to keep its precompilation short. Each runs in
+        # under 0.35 s once compiled.
+        e, f, g, m, n, p = Sym(:e), Sym(:f), Sym(:g), Sym(:m), Sym(:n), Sym(:p)
+        for h in ((a * csc(f * x + e))^m * (b * cot(f * x + e))^n, log(a * tanh(x)), sin(x) / sqrt(x + 1),
+                  exp(acsc(a * x)), x / ((8 - d * x^3) * sqrt(d * x^3 + 1)), (5 - x) / ((2x + 3)^3 * sqrt(3x^2 + 2)),
+                  ((2n * (p + 1) + m + 1) * c * x^(2n) + b * (n * p + m + n + 1) * x^n + a * (m + 1)) *
+                      (b * x^n + c * x^(2n) + a)^p * (g * x)^m,
+                  1 / (1 + 2cos(x)), 1 / (1 + cos(x) / 2), 1 / (5 + 2sin(x) - cos(x)), 1 / (3cos(x) + 4sin(x) + 6),
+                  x / sqrt(1 + x^2 + (1 + x^2)^(3 // 2)), sqrt(3 - x^2) / x, tan(x) * sqrt(tan(x)^4 + 1),
+                  sqrt(a + a * cosh(d * x + c)) * x^3, 1 / x + (1 / x + 1) / (x + log(x))^(3 // 2),
+                  asin(a * x)^3 / x^3, cosh(x) * log(cosh(x)^2 + 1)^2)
+            try integrate(h, x; method = :risch) catch end
+        end
         # answers with special functions (Ei, ₁F₁): not every term type has them
         for f in (exp(x) / x, exp(a * x) / x, 1 / log(x)^(2 + a))
             try integrate(f, x; method = :risch) catch end

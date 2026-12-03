@@ -116,3 +116,47 @@ SymJ's term type and the glue code, which SymJIntegrate's workload (`method = :r
 - `sec(x)^3/(a + b*csc(x))`: 1.1 s;
 - `cosh(x)*log(cosh(x)^2 + 1)^2`: 1.0 s;
 - `(a + b*atanh(c*x))/((e*x + d)*x)`: 0.9 s.
+
+## After #228 (2026-12-03)
+
+RischIntegrate #228 took the ten largest of the twenty: all twenty made its precompilation
+55% longer. The rest, and the largest `sym minus expr` gaps, are now in SymJIntegrate's
+own workload (`src/specialfunctions.jl`), on SymJ terms. That added about 1.5 s to
+SymJIntegrate's precompilation (85.5 s to 86.9 s here).
+
+`sym` mode, RischIntegrate main acd8ec1, three seeds:
+
+| | Apostol: ≥ 0.25 s own compilation | Apostol: first call misses the quick try | RUBI candidates: ≥ 0.25 s | RUBI: misses the quick try |
+|---|---|---|---|---|
+| SymJIntegrate's workload before | 4 (4.3 s) | 6 | 33 (42.2 s) | 28 |
+| with the additions | 0 (1.1 s) | 0 | 24 (22.0 s) | 12 |
+
+What's left is mostly integrands that end in an error, a time-out or `NotElementary`.
+
+### Load order: SymJ invalidates RischIntegrate's precompiled code
+
+Loaded after RischIntegrate, SymJ invalidates much of RischIntegrate's precompiled code,
+and a first call then recompiles. In a fresh session, for `(a csc(f x + e))^m (b cot(f x + e))^n`:
+- `using SymJ, SymJIntegrate`, or `using SymJIntegrate` alone: 0.26 s;
+- `import RischIntegrate; using SymJ, SymJIntegrate`: 35 s, 99.6% of it compilation
+  (44% recompilation).
+
+`using SymJIntegrate` loads SymJ first, so it isn't affected. Neither is
+`using SymJ, RischIntegrate`. Only someone who loads RischIntegrate before SymJ pays. The
+earlier `sym` numbers in this note, before this section, had that order and are inflated.
+`bench/risch_precompile_gaps.jl` now loads SymJ first.
+
+From SnoopCompile's `@snoop_invalidations using SymJ`, after `import RischIntegrate`, the
+largest SymJ-side invalidators:
+- `denominator(::Sym)`: about 23k children. It invalidates RischIntegrate's
+  `denominator(::Any)` calls in `has_high_root` and `make_exp`.
+- `TermInterface.iscall(::Relation)`: about 12.7k children; `iscall(::Any)` and
+  `iscall(::Function)` calls.
+- `>=(::Sym, ::Real)`: about 7k; `>=(::Any, ::Int64)` and `>=(::Any, ::UInt64)` calls.
+- `convert(::Type{Sym}, ::Sym)`: about 3.5k. `Sym <: Function`, so it covers
+  `convert(::Type{<:Function}, ::Function)`.
+
+There are also invalidations from SymJ's dependencies (OrderedCollections, DataStructures).
+To fix the first three, RischIntegrate would need concrete argument types at those call
+sites, for example a type assertion on the value whose `denominator` is taken. That's
+optional, since the common load orders don't hit it.

@@ -16,6 +16,10 @@
 # Output: set, index, first s, second s, status, integrand.
 const MODE, SEED, OUT = ARGS[1], parse(Int, ARGS[2]), ARGS[3]
 using Random
+# In sym mode SymJ is loaded before RischIntegrate, as `using SymJIntegrate` does: loaded
+# after it, SymJ's methods (denominator(::Sym), iscall(::Relation), ...) invalidate
+# RischIntegrate's precompiled code, and a first call recompiles for tens of seconds.
+MODE == "sym" && using SymJ, SymJIntegrate
 import RischIntegrate as RI
 const LIMIT = 10.0
 
@@ -42,7 +46,6 @@ if MODE == "expr"
     call(f, v) = RI.risch_integrate(f, v; build = expr_build, lift = identity, timeout = LIMIT)
     conv(f, v) = (f, v)
 else
-    using SymJ, SymJIntegrate
     function tosym(e)
         e isa Number && return Sym(e)
         e isa Symbol && return e in (:pi, :π) ? SymJ.PI : e === :ℯ ? SymJ.E : Sym(e)
