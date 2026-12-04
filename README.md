@@ -24,6 +24,27 @@ integrate(sin(x)^3, x; method = :risch)   # one backend only
 
 Not registered: SymJ and SymJOSR come from GitHub through `[sources]` (Julia 1.12+).
 
+## Comparison on Rubi's test suite
+
+On a stratified sample of 2990 problems from Rubi's integration test suite (about 72,000
+problems), with each answer checked numerically (F′ = f at two points) and the counts
+weighted to estimate the share of the whole library (2026-12-04, 60 s a problem):
+
+| System | Verified (of 2990) | Est. % of library | Unevaluated | Wrong | Unverified | Timed out | Error | Total time | Median (verified) |
+|:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| SymJIntegrate | 2764 (92.4%) | 93.0% | 135 | 41 | 19 | 4 | 27 | 99 min | 0.32 s |
+| RischIntegrate (`Expr` terms) | 2404 (80.4%) | 79.9% | 540 | 0 | 1 | 44 | 1 | 131 min | 0.11 s |
+| Giac | 1610 (53.8%) | 53.9% | 1162 | 48 | 6 | 45 | 119 | 68 min | 0.01 s |
+| SymPy | 933 (31.2%) | 32.2% | 1171 | 23 | 24 | 828 | 11 | 1035 min | 0.37 s |
+| RSSN | 663 (22.2%) | 22.0% | 2304 | 0 | 0 | 15 | 8 | 17 min | 0.01 s |
+| Rubi's own answers (a control for the check) | 2587 (86.5%) | 86.1% | 0 | 337 | 66 | 0 | 0 | — | — |
+
+The control row runs the same check on Rubi's own answers, which its authors verified. It
+measures what the check misses: answers written over ℂ whose branch at the real points the
+check uses differs from the integrand's. Most of SymJIntegrate's "wrong" answers are of
+that kind. The setup, versions and how to rerun it are in
+[`bench/rubi_sample`](bench/rubi_sample/README.md).
+
 ## How the backends are combined
 
 Everything SymJ does around an integral (assumptions; piecewise, `heaviside`, `dirac`,
