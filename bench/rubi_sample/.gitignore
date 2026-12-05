@@ -1,0 +1,6 @@
+results/*.bak
+results/*.stdout
+results/*.stderr
+env_sympy/.CondaPkg/
+run.log
+results/*.tsv

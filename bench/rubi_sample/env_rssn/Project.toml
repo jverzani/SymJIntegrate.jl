@@ -1,0 +1,9 @@
+[deps]
+HypergeometricFunctions = "34004b35-14d8-5ef3-9330-4cdb6864b03a"
+PolyLog = "85e3b03c-9856-11eb-0374-4dc1f8670e7f"
+QuadGK = "1fd47b50-473d-5c70-9696-f719f8f3bcdc"
+RSSN = "6f2a1c3e-8b47-4c1a-9f3d-2b7e5c9a4d10"
+SpecialFunctions = "276daf66-3868-5448-9aa4-cd146d93841b"
+
+[sources]
+RSSN = {path = "../../../../RSSN"}

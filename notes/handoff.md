@@ -42,15 +42,16 @@ fixed (`notes/risch-handoff-main-regressions.md`).
    SymJ's extension is removed (SymJ #262, this package's #8 and #10).
 2. **Over ℝ or over ℂ** (the user's decision, deferred). SymJOSR's indefinite answers can
    be real on only part of the line: `∫ log|x² - y²| dx` is an atanh form, 2 tests marked
-   `broken = osr_first`. The README lists two candidate remedies: check SymJOSR's answers
-   at points of both signs, or try RischIntegrate first when the integrand has `abs` or
-   parameters.
+   `broken = osr_first`. And they have no cases on parameter signs: with SymJOSR first,
+   `∫ 1/(a + b cos x)^2 dx` is a generic formula where RischIntegrate gives cases. Two
+   candidate remedies: check SymJOSR's answers at points of both signs and outside the unit
+   interval, or try RischIntegrate first when the integrand has `abs` or parameters.
 3. **Precompile workloads** (`notes/compile-flags.md`): compilation counts toward the time
    limits, so a session's first integrals can time out where later ones would not. The
    note lists the routes that compile most. They are spread across many families of
    integrands, and could go in RischIntegrate's workload (on `Expr`) or this package's
    (on `Sym`). SymJOSR has no workload; one would need the rules at precompile time.
-   (`:auto` was re-tuned on 2026-12-02, see the README: the same order, SymJOSR's limit
+   (`:auto` was re-tuned on 2026-12-02, see `notes/auto-tuning-2026-12-02.md`: the same order, SymJOSR's limit
    10 → 30 s, and the limits now bound a whole `integrate` call. Then a quick try of
    RischIntegrate first on non-rational integrands was added: compilation in a fresh
    session often uses up its 0.5 s, so a workload would make it work from the first call. Re-run
@@ -59,7 +60,7 @@ fixed (`notes/risch-handoff-main-regressions.md`).
    the 175 Apostol problems SymJIntegrate verifies all, with `:auto` as fast as the
    extension (2.0 s against 1.8 s compiled) since the quick try of RischIntegrate
    (`risch_quick`, 2026-12-02; the user chose faster easy problems over a little time on
-   hard ones: README, "The quick try"). When `SymJRischIntegrateExt` leaves SymJ, delete
+   hard ones: `notes/auto-tuning-2026-12-02.md`). When `SymJRischIntegrateExt` leaves SymJ, delete
    `_SYMJ_RISCH_EXT` and the guards on it (`src/SymJIntegrate.jl`,
    `src/specialfunctions.jl`). SymJ's own tests that integrate would then need
    SymJIntegrate as a test dependency.
