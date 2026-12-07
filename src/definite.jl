@@ -2,7 +2,7 @@
 # antiderivative, split at singular points, with principal values, special-integral
 # rules, and differentiation under the integral sign. It works with SymJ's internals
 # (assumptions, cases, limits, solve), imported here by name.
-using SymJ: ADD, Assumptions, Cases, DivisionByZero, E, GruntzError, FN, FUNCTION_RULES, FactAnd, HALF,
+using SymJ: ADD, Assumptions, Poly, degree, Cases, DivisionByZero, E, GruntzError, FN, FUNCTION_RULES, FactAnd, HALF,
     IM, MUL, Membership, N0, N1, NUMBER, NumberSet, ONE, PI, POW, SymNumber, ZERO,
     _COND_RELS, _CR, _NEG, _NO_CHAIN, _NeedDecision, _NotFact, _POS, _RR, _TRIGFNS, _ZER,
     _add_many, _alternatives, _assumptions, _by_cases, _condsstring, _decide,
