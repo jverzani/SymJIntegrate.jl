@@ -13,3 +13,6 @@ Manifest*.toml
 *.swp
 *~
 .DS_Store
+
+# working notes and handoffs (local, not part of the package)
+/notes/

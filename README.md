@@ -14,8 +14,9 @@ integrators:
   are generic (over ℂ, no cases). Its rules are loaded on its first use in a session,
   which takes several seconds.
 
-Together they verify more problems than either alone: see the comparison below, and
-`notes/auto-tuning-2026-12-02.md` for SymJOSR alone.
+Together they verify more problems than either alone. On 1,693 problems from RUBI's test
+suite (8 from each test file, each backend limited to 30 s), RischIntegrate alone verified
+941, SymJOSR alone 1,298, and the two together 1,393; see also the comparison below.
 
 ```julia
 using SymJ, SymJIntegrate
@@ -77,4 +78,6 @@ integrals by limits, principal values, residues and the like) is done here (`src
   there is no elementary antiderivative; the definite-integral code relies on it).
 
 The rule for `:auto` and its default limits come from runs of both backends on Rubi's
-test suite in December 2026 (`notes/auto-tuning-2026-12-02.md`). The rule may be re-tuned if the backend packages have significant changes.
+test suite in December 2026: `bench/driver.py` records a run, and `bench/policy.jl` replays
+it under other rules and limits. The rule may be re-tuned if the backend packages change
+significantly.
