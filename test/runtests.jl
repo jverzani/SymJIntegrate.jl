@@ -1,7 +1,7 @@
 using SymJ, SymJIntegrate
 const SymJOSR = SymJIntegrate.SymJOSR
 using SymJ: Sym, subs, N, PI, E, IM, ADD, MUL, POW, FN, NUMBER, kind
-using SymJ: AbstractSymbolic, SymNumber, SymFunction, Assumptions, operation
+using SymJ: AbstractSymbolic, SymNumber, SymFunction, Assumptions, operation, Poly
 using Test
 const SF = SymJ.SpecialFunctionsSupport.SF
 const RischIntegrate = SymJIntegrate.RischIntegrate
