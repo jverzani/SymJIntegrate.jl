@@ -975,6 +975,13 @@
         # t² - 1 > 0 decides the sign of -1/(t² - 1)
         B = SymJ._with_fact(SymJ.Assumptions(), SymJ.Relation(:gt, t^2 - 1, SymJ.ZERO))
         @test SymJIntegrate._sign_oracle(B)(-1 / (t^2 - 1)) == -1
+        # RischIntegrate can ask about an Expr (its u-substitution): read as a Sym, and
+        # undecided when it can't be read
+        @test SymJIntegrate._sign_oracle(B)(:(-1 / (t^2 - 1))) == -1
+        @test SymJIntegrate._sign_oracle(B)(:(foo(t))) === nothing
+        # (casbench F 423: a MethodError, Sym(::Expr), before)
+        r = try integrate(1 / ((d * x)^(1 // 2) * (a + b * asin(c * x))^2), x; method = :risch, risch_timeout = 5) catch err; err end
+        @test !(r isa MethodError)
     end
 
     @testset "indefinite integrals over ℝ: log|u|" begin
