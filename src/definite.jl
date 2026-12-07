@@ -1665,10 +1665,40 @@ end
 # -1, or nothing when A does not decide it
 function _sign_oracle(A::Assumptions)
     function (p)
-        q = Sym(p)
+        q = _oracle_sym(p)
+        q === nothing && return nothing
         m = _signs(q, A)
         m == _POS ? 1 : m == _NEG ? -1 : _fact_sign(q, A)
     end
+end
+
+# the oracle's question as a Sym, or nothing when it can't be read. RischIntegrate asks in
+# the terms of its answer, but some of its steps (u-substitution, parameter radicals) work
+# on Julia expressions even for a Sym integrand and ask about an Expr, such as :(1 / c).
+_oracle_sym(p::Sym) = p
+_oracle_sym(p::Number) = Sym(p)
+function _oracle_sym(p::Union{Expr,Symbol})
+    q = try _expr_sym(p) catch err
+        err isa InterruptException && rethrow()
+        nothing
+    end
+    q isa Sym ? q : q isa Number ? Sym(q) : nothing
+end
+_oracle_sym(p) = nothing
+
+# an Expr of calls, names and numbers as a Sym: a function name is SymJ's, else Base's
+_expr_sym(p) = p
+function _expr_sym(p::Symbol)
+    p in (:pi, :π) && return Sym(π)
+    p === :im && return SymJ.IM
+    Sym(p)
+end
+function _expr_sym(p::Expr)
+    p.head === :call && p.args[1] isa Symbol || throw(ArgumentError("not a call: $p"))
+    f = p.args[1]
+    fn = isdefined(SymJ, f) ? getfield(SymJ, f) : isdefined(Base, f) ? getfield(Base, f) :
+        throw(ArgumentError("unknown function $f"))
+    fn(map(_expr_sym, p.args[2:end])...)
 end
 
 # the sign of q from a strict fact d > 0 or d < 0 when q/d or q·d is a nonzero number

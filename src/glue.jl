@@ -128,10 +128,10 @@ function _indefinite_by_signs(ex::Sym, x::Sym; assume = nothing, kw...)
         base = _sign_oracle(B)
         oracle = function (p)
             s = base(p)
-            q = Sym(p)
+            q = _oracle_sym(p)
             # (not during :auto's quick try of RischIntegrate: an answer that needs a sign is
             # not taken from it, so its questions are not cases to split on; see _core)
-            s === nothing && !_QUICK[] && SymJ._hassymbol(q) && !SymJ.has(q, x) && !any(t -> isequal(t, q), asked) && push!(asked, q)
+            s === nothing && q !== nothing && !_QUICK[] && SymJ._hassymbol(q) && !SymJ.has(q, x) && !any(t -> isequal(t, q), asked) && push!(asked, q)
             s
         end
         r = _indefinite(ex, x; assume = B, kw..., sign = oracle)
