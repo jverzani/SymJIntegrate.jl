@@ -34,8 +34,8 @@ end
 # no conj(x), real(x), imag(x) as x, x, 0, no |x| out of a radical, no cases on the signs of
 # parameters (RischIntegrate needs no sign oracle there). The integrand goes to the
 # backends as it is: abs, sign and conj, not holomorphic, give RischNotImplemented. An
-# answer with root sums or special functions is RischIntegrate's
-# ComplexIntegralWithRootSums, returned as it is.
+# answer with special functions is an expression (_unwrap_complex); one with implicit
+# root sums is RischIntegrate's ComplexIntegralWithRootSums, returned as it is.
 _iscomplex(kw) = get(kw, :domain, nothing) === :complex
 function _integrate_complex(ex::Sym, x::Sym; kw...)
     # (a factor free of x outside, as in _indefinite)
@@ -356,11 +356,62 @@ end
 # A ₂F₁ term (HypTerm, c α^q x^(m+1)/(m+1) ₂F₁(-q, (m+1)/n; (m+1)/n + 1; -βxⁿ/α)) is
 # such an expression too.
 function _unwrap(r)
+    _iscomplexwrapper(r) && return _unwrap_complex(r)
     r isa RischIntegrate.IntegralWithRootSums || return r
     isdefined(RischIntegrate, :HypTerm) || return r                      # (RischIntegrate 1.0)
     (r.elementary isa Union{Sym,Number} && all(t -> t isa RischIntegrate.HypTerm, r.rootsums)) || return r
     Sym(r.elementary) + SymJ._add_many(_hypterm(h) for h in r.rootsums)
 end
+# domain = :complex: RischIntegrate's ComplexIntegralWithRootSums (1.7) holds as terms what
+# real mode gives as expressions, Ei, Si, Ci, Li₂, erfi of a Gaussian, and real mode's own
+# answer kept for its complex check (ComplexSpecialTerm: atanh(x)/x, its li2 terms). An
+# answer made only of such terms is their sum, an expression like real mode's (casbench's
+# bench H took the wrapper for a Sym: its check failed). Implicit root sums keep the wrapper,
+# as real mode keeps an IntegralWithRootSums.
+_iscomplexwrapper(r) = isdefined(RischIntegrate, :ComplexIntegralWithRootSums) &&
+    r isa RischIntegrate.ComplexIntegralWithRootSums
+function _unwrap_complex(r)
+    el = _csym(r.elementary)
+    el === nothing && return r
+    ts = Sym[]
+    for t in r.rootsums
+        s = _complex_term(t)
+        s === nothing && return r
+        push!(ts, s)
+    end
+    el + SymJ._add_many(ts)
+end
+_csym(v) = v isa Sym ? v : v isa Number ? Sym(v) : nothing
+# a term as an expression (RischIntegrate's show of each term), or nothing
+function _complex_term(t)
+    parentmodule(typeof(t)) === RischIntegrate || return nothing
+    k = nameof(typeof(t))
+    fn(name, args...) = SymJ.apply_function(name, Sym[args...])
+    S(f) = (v = _csym(getfield(t, f)); v === nothing ? throw(ArgumentError("not a term")) : v)
+    try
+        k === :ComplexSpecialTerm && return S(:t)
+        k === :ComplexEiTerm && return S(:c) * exp(S(:p)) * fn(:expinti, S(:arg))
+        k === :ComplexSinintTerm && return S(:c) * fn(:sinint, S(:arg))
+        k === :ComplexCosintTerm && return S(:c) * fn(:cosint, S(:arg))
+        if k === :ComplexDilogTerm
+            v, kk = S(:v), S(:k)
+            return S(:c) * (log(v) * log(1 - v / kk) + fn(:li2, v / kk))
+        end
+        if k === :ComplexGaussianTerm
+            A = S(:A)
+            return S(:c) * exp(S(:p)) * sqrt(Sym(π)) / (2 * sqrt(A)) * fn(:erfi, sqrt(A) * S(:arg))
+        end
+        if k === :ComplexGaussianPair
+            a, b = _complex_term(t.first), _complex_term(t.second)
+            return a === nothing || b === nothing ? nothing : a + b
+        end
+    catch err
+        err isa InterruptException && rethrow()
+        return nothing
+    end
+    nothing                                 # (root sums)
+end
+
 # a series, term by term (SymPy #4831)
 _integrate(s::SymJ.SymSeries, x::SymJ.Sym) = SymJ._integrate_series(s, x)
 
