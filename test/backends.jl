@@ -150,7 +150,33 @@
                 end
                 @test integrate(1 / (x^5 - x + 1), x; domain = :complex, method = :risch) isa RischIntegrate.ComplexIntegralWithRootSums
             end
-            @test isequal(integrate(1 / x, x), log(abs(x)))                                    # over ℝ as before
+            # the default is :real; domain = :auto: :complex for an indefinite integral of a
+            # holomorphic integrand, :real otherwise
+            @test isequal(integrate(1 / x, x), log(abs(x)))
+            @test integrate(1 / (x^2 + a), x) isa SymJ.Cases
+            @test isequal(integrate(1 / x, x; domain = :auto), log(x))
+            @test integrate(1 / (x^2 + a), x; domain = :auto) isa Sym                         # no cases
+            @test isequal(integrate(1 / x, x; domain = :auto, method = :risch), log(x))
+            @test isequal(integrate(1 / x, (x, 1, 2); domain = :auto), log(Sym(2)))
+            let F = integrate(abs(x), x; domain = :auto)
+                @test F isa Sym && SymJ._has_fn(F, (:piecewise,))
+            end
+            SymJIntegrate.with(SymJIntegrate._OPTS => SymJIntegrate.Options(domain = :auto)) do
+                @test isequal(integrate(1 / x, x), log(x))
+                @test isequal(integrate(1 / x, x; domain = :real), log(abs(x)))
+            end
+            @test_throws ArgumentError integrate(1 / x, x; domain = :reals)
+            # over ℂ, the steps that do not take x real: values the assumptions fix, unknown
+            # functions held as integrals, total derivatives; diff of the root-sum wrapper
+            let k = Sym(:k), n = Sym(:n), F = SymFunction(:F), t = Sym(:t)
+                @test isequal(integrate(exp(k * x), x; assume = (k ~ 0,), domain = :auto), x)
+                @test isequal(integrate(x^n, x; assume = (n ~ -1,), domain = :auto), log(x))
+                @test isequal(integrate(F(x) + x, x; domain = :auto), x^2 / 2 + SymJ._mkfn_node(:Integral, Sym[F(x), x]))
+                @test isequal(integrate(diff(F(2t), t), t; domain = :auto), F(2t))
+            end
+            let f = (4x - 5) / (x^5 - x + 1)
+                @test iszero(SymJ.cancel(diff(integrate(f, x; domain = :auto), x) - f))
+            end
             # not holomorphic: passed through, and refused
             for f in (abs(x), sign(x), conj(x))
                 @test_throws RischIntegrate.RischNotImplemented integrate(f, x; domain = :complex, method = :risch)

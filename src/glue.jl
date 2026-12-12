@@ -11,7 +11,7 @@ function _integrate(ex::Sym, x::Sym; assume = nothing, kw...)
     # (a variable that is not a symbol was taken as a constant: ∫ sin(x) d(sin(x)) gave
     # sin(x)^2; SymPy #4459)
     SymJ._isnamed(x) || throw(ArgumentError("integrate: $x is not a symbol; integrate with respect to a symbol (substitute u = $x first)"))
-    _iscomplex(kw) && return _integrate_complex(ex, x; kw...)
+    _iscomplex(kw) && return _integrate_complex(ex, x; assume, kw...)
     r = _unwrap(_indefinite_by_signs(ex, x; assume, kw...))
     # over ℝ, log|u| (each case under its conditions)
     A0 = something(SymJ._assumptions(assume), SymJ.Assumptions())
@@ -29,20 +29,18 @@ end
 
 # domain = :complex (RischIntegrate #226, experimental): a local antiderivative in a complex
 # variable x, F′ = f as a holomorphic derivative, one answer for every real value of the
-# parameters. None of the rewrites above that take x real: no log|u| (the answer's log(u)
-# is the complex logarithm on purpose), no abs, sign, max or min as piecewise functions,
-# no conj(x), real(x), imag(x) as x, x, 0, no |x| out of a radical, no cases on the signs of
-# parameters (RischIntegrate needs no sign oracle there). The integrand goes to the
-# backends as it is: abs, sign and conj, not holomorphic, give RischNotImplemented. An
-# answer with special functions is an expression (_unwrap_complex); one with implicit
-# root sums is RischIntegrate's ComplexIntegralWithRootSums, returned as it is.
+# parameters. _indefinite's steps that do not take x real (a constant factor outside, the
+# values the assumptions fix, unknown functions held as integrals, total derivatives), and
+# none of those that do: no log|u| (the answer's log(u) is the complex logarithm on
+# purpose), no abs, sign, max or min as piecewise functions, no conj(x), real(x), imag(x)
+# as x, x, 0, no |x| out of a radical, no cases on the signs of parameters (RischIntegrate
+# needs no sign oracle there). abs, sign and conj of x, not holomorphic, give
+# RischNotImplemented. An answer with special functions is an expression
+# (_unwrap_complex); one with implicit root sums is RischIntegrate's
+# ComplexIntegralWithRootSums, returned as it is.
 _iscomplex(kw) = get(kw, :domain, nothing) === :complex
-function _integrate_complex(ex::Sym, x::Sym; kw...)
-    # (a factor free of x outside, as in _indefinite)
-    # (an answer with root sums for the rest: the whole integrand instead)
-    c, t = SymJ._split_kfree(ex, x)
-    r = _unwrap(_core(isone(c) ? ex : t, x; kw...))
-    isone(c) || (r = r isa Sym ? c * r : _unwrap(_core(ex, x; kw...)))
+function _integrate_complex(ex::Sym, x::Sym; assume = nothing, kw...)
+    r = _unwrap(_indefinite(ex, x; assume, kw...))
     r isa Sym || return r
     r = SymJ._exp_log_powers(r)
     SymJ._isexactex(ex) ? r : SymJ._floatify(r)
@@ -280,7 +278,7 @@ function _indefinite(ex::Sym, x::Sym; assume = nothing, kw...)
         R isa SymJ.Cases && return SymJ._map_cases(v -> v isa Sym ? F + v : v, R)
         return R
     end
-    if A !== nothing && _has_oracle() && !haskey(kw, :sign)
+    if A !== nothing && _has_oracle() && !haskey(kw, :sign) && !_iscomplex(kw)
         kw = (; sign = _sign_oracle(A), kw...)
     end
     # values of unknown functions free of x (f(1)) are constants: symbols in their place
@@ -306,6 +304,8 @@ function _indefinite(ex::Sym, x::Sym; assume = nothing, kw...)
         return iszero(rest) ? H : _integrate(rest, x; assume, kw...) + H
     end
     integ = f -> _core(f, x; kw...)
+    # (over ℂ: the integrand as it is; what follows takes x and the parameters real)
+    _iscomplex(kw) && return integ(ex)
     # x and the parameters real (decision 1 of the default-assumptions doc: integrate works
     # over ℝ, where Rubi, Mathematica and SymPy work over ℂ); facts given that say otherwise
     # are kept as they are, with x alone real
@@ -413,24 +413,43 @@ function _complex_term(t)
 end
 
 # a series, term by term (SymPy #4831)
-_integrate(s::SymJ.SymSeries, x::SymJ.Sym) = SymJ._integrate_series(s, x)
+_integrate(s::SymJ.SymSeries, x::SymJ.Sym; kw...) = SymJ._integrate_series(s, x)
 
 # d/dx of an answer with root sums: the elementary part's derivative plus each RootSum's,
 # exact in ℚ(x) by RischIntegrate (diff of ∫ (4x - 5)/(x⁵ - x + 1) was a MethodError;
 # SymPy #5231)
-function _diff_rootsums(F::RischIntegrate.IntegralWithRootSums, x::SymJ.Sym)
+# (domain = :complex: its wrapper the same way, special-function terms as expressions)
+function _diff_rootsums(F, x::SymJ.Sym)
     u = _unwrap(F)
     u isa SymJ.Sym && return diff(u, x)
     string(x) == F.var || throw(ArgumentError("diff: the integral is in $(F.var), not $x"))
     upoly(p) = SymJ._add_many(SymJ.Sym[Sym(SymJ.SymNumber(c)) * x^(i - 1) for (i, c) in enumerate(p.c)])
     d = diff(Sym(F.elementary), x)
     for rs in F.rootsums
+        t = _iscomplexwrapper(F) ? _complex_term(rs) : nothing
+        t === nothing || (d += diff(t, x); continue)
+        r = _iscomplexwrapper(F) ? _pole_rootsum_derivative(rs, x) : nothing
+        r === nothing || (d += r; continue)
         (rs isa RischIntegrate.RootSum && (rs.arg === nothing || string(rs.arg) == F.var)) ||
-            throw(ArgumentError("diff: a root sum over a substituted variable is not supported"))
+            throw(ArgumentError("diff: a root sum of this kind is not supported"))
         q = RischIntegrate.rootsum_derivative(rs)
         d += upoly(q.num) / upoly(q.den)
     end
     SymJ.cancel(d)
+end
+
+# d/dx of complex mode's Σ_{D(α) = 0} S(α) log(x - α) (D squarefree, from Hermite
+# reduction): Σ S(α)/(x - α) = P/D with P = S D′ mod D, as P(α) = S(α) D′(α) and deg P <
+# deg D; nothing for other root sums
+function _pole_rootsum_derivative(rs, x::Sym)
+    nameof(typeof(rs)) === :ComplexRationalPoleRootSum || return nothing
+    (rs.var == string(x)) || return nothing
+    cs = map(_csym, vcat(rs.den, rs.residue))
+    any(isnothing, cs) && return nothing
+    poly(c) = SymJ._add_many(Sym[_csym(a) * x^(i - 1) for (i, a) in enumerate(c)])
+    D, S = poly(rs.den), poly(rs.residue)
+    P = rem(SymJ.Poly(SymJ.expand(S * diff(D, x)), x), SymJ.Poly(D, x))
+    Sym(P) / D
 end
 
 function _hypterm(h)
