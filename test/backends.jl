@@ -138,6 +138,18 @@
                     @test cderiv_ok(integrate(f, x; domain = :complex, method = m), f)
                 end
             end
+            # RischIntegrate 1.7's ComplexIntegralWithRootSums of special-function terms as an
+            # expression (casbench bench H: the wrapper failed its check); root sums stay wrapped
+            if isdefined(RischIntegrate, :ComplexIntegralWithRootSums)
+                for f in (atanh(x) / x, atanh(a * x) / x, log(1 + x) / x, exp(a * x^2))     # real mode's answer, Li₂, erfi
+                    F = integrate(f, x; domain = :complex, method = :risch)
+                    @test F isa Sym && cderiv_ok(F, f)
+                end
+                for f in (exp(x) / x, sin(x) / x, cos(x) / x)                                 # Ei, Si, Ci: as in real mode
+                    @test isequal(integrate(f, x; domain = :complex, method = :risch), integrate(f, x; method = :risch))
+                end
+                @test integrate(1 / (x^5 - x + 1), x; domain = :complex, method = :risch) isa RischIntegrate.ComplexIntegralWithRootSums
+            end
             @test isequal(integrate(1 / x, x), log(abs(x)))                                    # over ℝ as before
             # not holomorphic: passed through, and refused
             for f in (abs(x), sign(x), conj(x))
