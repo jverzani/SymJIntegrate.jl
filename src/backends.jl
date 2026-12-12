@@ -15,7 +15,7 @@
 #     with no cases, and are not verified by construction. It has a time limit.
 
 """
-    SymJIntegrate.Options(; method = :auto, timeout = 30.0, risch_timeout = nothing, risch_quick = 0.5, check = true)
+    SymJIntegrate.Options(; method = :auto, timeout = 30.0, risch_timeout = nothing, risch_quick = 0.5, check = true, domain = :real)
 
 How [`integrate`](@ref) uses its backends; each is also a keyword of `integrate`.
 
@@ -49,6 +49,8 @@ How [`integrate`](@ref) uses its backends; each is also a keyword of `integrate`
   integral) together.
 * `check`: check SymJOSR's answers by differentiating at random points; one that fails is
   kept only if no other backend gives an answer.
+* `domain`: `:real`, `:complex` or `:auto`, when the caller gives none (`:real`). See
+  [`integrate`](@ref).
 """
 Base.@kwdef struct Options
     method::Symbol = :auto
@@ -58,6 +60,8 @@ Base.@kwdef struct Options
     check::Bool = true
     # try SymJOSR after RischIntegrate proved there is no elementary antiderivative?
     after_not_elementary::Bool = true
+    # the domain when the caller gives none (:real, :complex, :auto; see _domain)
+    domain::Symbol = :real
 end
 
 const METHODS = (:auto, :risch, :osr, :risch_osr, :osr_risch, :shortest)
@@ -72,7 +76,8 @@ function _options(; method = nothing, timeout = nothing, risch_timeout = nothing
     rt = risch_timeout === nothing ? o.risch_timeout : Float64(risch_timeout)
     Options(; method = m, timeout = Float64(something(timeout, o.timeout)), risch_timeout = rt,
             risch_quick = Float64(something(risch_quick, o.risch_quick)),
-            check = something(check, o.check), after_not_elementary = o.after_not_elementary)
+            check = something(check, o.check), after_not_elementary = o.after_not_elementary,
+            domain = o.domain)
 end
 
 # ---- the backends ------------------------------------------------------------------
@@ -312,7 +317,7 @@ _isintexp(e::Sym) = e.kind == SymJ.NUMBER && SymJ.isexact(e.num) && SymJ._isint(
 # integral sign; SymJOSR's special-function answers, gamma(1/3, -x^3), defeat its limits)
 _risch_first_options(o::Options) = o.method === :auto ?
     Options(; method = :risch_osr, timeout = o.timeout, risch_timeout = o.risch_timeout, risch_quick = o.risch_quick,
-            check = o.check, after_not_elementary = false) : o
+            check = o.check, after_not_elementary = false, domain = o.domain) : o
 
 # The time each backend has spent in the current integrate call. The limits (timeout,
 # risch_timeout) bound a whole call, not each backend call in it: answers by cases on the
