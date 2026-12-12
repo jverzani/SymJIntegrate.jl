@@ -963,8 +963,10 @@
         s = integrate(1 / (x^2 + t^2 - 1), x)
         k = findfirst(c -> join(string.(c.first), ", ") == "t^2 - 1 ≫ 0", s.cases)
         @test SymJ._hasfn(s.cases[k].second, :atan)
-        # the two signs giving one answer, up to expansion, are one case
-        @test integrate(sqrt(a^2 - x^2), x) isa Sym
+        # the two signs giving one answer, up to expansion, are one case (RischIntegrate splits
+        # on the sign of a here; not √(a² - x²) itself, whose two answers differ in the sign of
+        # asin's coefficient since RischIntegrate #251 keeps the integrand's own radical)
+        @test integrate(sqrt(a^2 - x^2) / x, x; method = :risch) isa Sym
         # a case where the integrand is nowhere real is dropped: √(a x² + b) with a, b < 0
         # (a < 0 implied by -b/a < 0 and b < 0)
         E = SymJIntegrate
