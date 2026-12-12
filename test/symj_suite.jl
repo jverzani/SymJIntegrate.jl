@@ -159,9 +159,7 @@
 
         let (y, h, w) = (Sym(:y), Sym(:h), Sym(:w))
             r = ∫(1 / sqrt((y - x)^2 + h^2)^3, (x, 0, w), (y, 0, w); assume = (h ≫ 0, w ≫ 0))
-            # (RischIntegrate 1.7.0 answers h*sqrt(w^2/h^2 + 1), which is sqrt(h^2 + w^2) only for
-            # h > 0; fixed by RischIntegrate #251, after 1.7.0: drop the condition once 1.7.1 is out)
-            @test iszero(simplify(r - 2(sqrt(h^2 + w^2) - h) / h^2)) broken = pkgversion(RischIntegrate) == v"1.7.0"
+            @test iszero(simplify(r - 2(sqrt(h^2 + w^2) - h) / h^2))
         end
         # an answer whose only non-elementary part is a ₂F₁ term: an expression, so limit
         # and the rest take it (SymPy #24879)
